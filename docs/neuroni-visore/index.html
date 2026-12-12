@@ -253,12 +253,11 @@ function toggle(){if(S.playing){stopVoice();return}S.tok++;S.playing=true;S.idx=
  try{ensureListener().context.resume()}catch(e){}say(S.tok)}
 function say(tok){if(tok!==S.tok)return;const lines=SCRIPT[S.scene];
  if(S.idx>=lines.length){S.playing=false;S.speaker=null;setSub('');updListen();return}
- const L=lines[S.idx];S.speaker=L.who;setSub(L.who.charAt(0)+L.who.slice(1).toLowerCase()+': '+L.t);
+ const L=lines[S.idx];S.speaker=L.who;setSub((L.who==='GABA'?'GABA':L.who.charAt(0)+L.who.slice(1).toLowerCase())+': '+L.t);
  const done=()=>{if(tok!==S.tok)return;S.idx++;S.timer=setTimeout(()=>say(tok),450)};
  const id='s'+(S.scene+1)+'-'+String(S.idx+1).padStart(2,'0');
  loadClip(id).then(buf=>{if(tok!==S.tok)return;if(buf)playClip(buf,L.who,done);else speak(L,done)})}
-function showVoices(){const v=voicesIt(),el=document.getElementById('voiceInfo');if(!el)return;
- el.textContent=v.length?'Voce migliore trovata in questo browser: '+v[0].name+'.':''}
+function showVoices(){const el=document.getElementById('voiceInfo');if(el)el.textContent='Narrazione con voci registrate: alza il volume del visore.'}
 function go(i){stopVoice();S.scene=(i+3)%3;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);setSub('')}
 
 /* ---------- avvio ---------- */
@@ -275,11 +274,16 @@ function build(){
   for(const k in hl){const on=S.speaker===k,f=on?1+.16*(.5+.5*Math.sin(t/170)):1;for(const o of hl[k])o.scale.setScalar(o.scale.x+(f-o.scale.x)*.2)}}});
  sceneEl.setAttribute('labtick','');
  if(document.fonts&&document.fonts.load)Promise.all(['700 64px "Space Grotesk"','400 40px Inter','600 40px Inter'].map(f=>document.fonts.load(f))).then(()=>panels.forEach(p=>p.draw())).catch(()=>{});
- if(hasTTS){speechSynthesis.onvoiceschanged=showVoices;showVoices()}
+ showVoices()
  const gaze=document.getElementById('gaze');
  sceneEl.addEventListener('enter-vr',()=>{ui.object3D.visible=true;gaze.setAttribute('visible',true);gaze.setAttribute('raycaster','enabled',true)});
  sceneEl.addEventListener('exit-vr',()=>{ui.object3D.visible=false;gaze.setAttribute('visible',false);gaze.setAttribute('raycaster','enabled',false)});
- if(!hasTTS)document.getElementById('hudInfo').textContent+=' Questo browser non ha la sintesi vocale: “Ascolta” mostra solo i sottotitoli.';
+ // il browser del visore sblocca l'audio solo dopo un gesto dell'utente: lo sblocco al primo tocco o clic
+ const unlock=()=>{try{ensureListener().context.resume()}catch(e){}};
+ ['pointerdown','click','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
+ sceneEl.addEventListener('enter-vr',unlock);
+ // precarica le voci registrate di tutte le scene
+ SCRIPT.forEach((lines,si)=>lines.forEach((L,li)=>loadClip('s'+(si+1)+'-'+String(li+1).padStart(2,'0'))));
 }
 document.getElementById('bPrev').addEventListener('click',()=>go(S.scene-1));
 document.getElementById('bNext').addEventListener('click',()=>go(S.scene+1));

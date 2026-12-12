@@ -10,9 +10,10 @@ Per aprirla sul visore la cartella va messa online su un indirizzo https,
 per esempio con GitHub Pages o Netlify. La modalita' immersiva (pulsante VR)
 funziona solo su https.
 
-Voci registrate (facoltativo)
-Metti nella cartella audio/ i file s1-01.mp3, s1-02.mp3 ... come indicato
-nel copione. Le battute senza file vengono lette dalla sintesi vocale del browser.
+Voci
+La cartella audio/ contiene le 12 battute della narrazione (s1-01.mp3 ...),
+generate con una sintesi vocale neurale. Per usare voci registrate da persone,
+sostituisci i file mantenendo gli stessi nomi.
 
 Nota: i caratteri sono caricati da Google Fonts; senza internet il testo
 usa un carattere di sistema, ma resta leggibile.
