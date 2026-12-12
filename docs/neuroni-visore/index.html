@@ -40,7 +40,7 @@ body{margin:0;background:#0E1A33;color:#F7F6F1;font:16px/1.5 Inter,Arial,sans-se
 <a-entity light="type:directional;color:#FFFFFF;intensity:1.4" position="2 5 3"></a-entity>
 <a-entity id="rig">
 <a-entity camera look-controls="magicWindowTrackingEnabled:true" position="0 1.6 0">
-<a-entity id="gaze" position="0 0 -1" cursor="fuse:true;fuseTimeout:1200" raycaster="objects:.clickable;enabled:false" geometry="primitive:ring;radiusInner:0.012;radiusOuter:0.02" material="color:#F4A261;shader:flat" visible="false"></a-entity>
+<a-entity id="gaze" position="0 0 -1" cursor="fuse:true;fuseTimeout:1200" raycaster="objects:.uibtn.clickable;enabled:false" geometry="primitive:ring;radiusInner:0.012;radiusOuter:0.02" material="color:#F4A261;shader:flat" visible="false"></a-entity>
 </a-entity>
 <a-entity laser-controls="hand:right" raycaster="objects:.clickable;far:12"></a-entity>
 <a-entity laser-controls="hand:left" raycaster="objects:.clickable;far:12"></a-entity>
@@ -55,7 +55,7 @@ const T=THREE;
 const panels=[];
 let BUILD=0;const REG={0:[],1:[],2:[],ui:[]};let inVR=false;
 const hl={};          // chi parla -> oggetti da far pulsare
-const S={scene:0,playing:false,idx:0,speaker:null,timer:null,tok:0};
+const S={scene:0,playing:false,idx:0,speaker:null,timer:null,tok:0,info:false,resume:null};
 
 /* ---------- copione a più voci ---------- */
 const NAMES=['1/3 · Il neurone','2/3 · La sinapsi chimica','3/3 · I neurotrasmettitori'];
@@ -149,17 +149,31 @@ function flashKey(root,k){root.traverse(o=>{if(o.isMesh&&o.userData.k===k&&o.mat
   if(!glowOrig.has(m))glowOrig.set(m,m.emissive.clone());m.emissive.copy(glowOrig.get(m)).lerp(new T.Color('#FFFFFF'),.35);
   clearTimeout(m.userData.tm);m.userData.tm=setTimeout(()=>m.emissive.copy(glowOrig.get(m)),3000)}})}
 function showInfo(k,pt){const I=INFO[k],pp=pops[S.scene];if(!I||!pp)return;
- stopVoice();const eye=new T.Vector3(0,1.6,0),d=new T.Vector3(pt.x,pt.y,pt.z).sub(eye),dist=Math.min(d.length()*.62,3);
+ if(S.info)return;                 // spiegazione in corso: si ascolta fino in fondo (si chiude solo cliccando la scheda)
+ const resume=S.playing?S.idx:null;stopVoice();S.resume=resume;S.info=true;   // la presentazione va in pausa
+ const eye=new T.Vector3(0,1.6,0),d=new T.Vector3(pt.x,pt.y,pt.z).sub(eye),dist=Math.min(d.length()*.62,3);
  const P=eye.clone().add(d.normalize().multiplyScalar(dist));P.y=Math.min(Math.max(P.y+.5,1.3),2.6);
  pp.el.setAttribute('position',{x:P.x,y:P.y,z:P.z});pp.el.setAttribute('rotation',{x:0,y:faceRot(P.x,P.z),z:0});
- pp.draw({bg:C.panel,border:C.orange,title:I.t,ts:72,lines:I.l.concat([{t:'Clicca qui per chiudere',c:C.orange}]),ls:46,pad:56,top:46});
- pp.el.object3D.visible=true;pp.el.classList.add('clickable');setSub(I.t);
- const tok=++S.tok,ids=(LINE[k]?[LINE[k]]:[]).concat(['i-'+k]);S.speaker=LINE[k]?k:null;
- const next=i=>{if(tok!==S.tok)return;if(i>=ids.length){S.speaker=null;return}
-  loadClip(ids[i]).then(b=>{if(tok!==S.tok)return;if(i>0)S.speaker=null;if(b)playClip(b,i===0&&LINE[k]?k:'NARRATORE',()=>next(i+1));else next(i+1)})};
+ pp.draw({bg:C.panel,border:C.orange,eyebrow:'APPROFONDIMENTO',es:34,ec:C.orange,title:I.t,ts:72,lines:I.l.concat([{t:'Clicca qui per chiudere',c:C.orange}]),ls:46,pad:56,top:46});
+ pp.el.object3D.visible=true;pp.el.classList.add('clickable');
+ setSub('Approfondimento · '+I.t+(resume!=null?' · poi la presentazione riprende':''));
+ // sequenza: segnale sonoro, eventuale battuta del personaggio, spiegazione con la voce dell'approfondimento
+ // (voce maschile diversa dal narratore della presentazione, che arriva dalla scheda)
+ const pa=pp.el.object3D,seq=[{id:'chime',at:pa}].concat(LINE[k]?[{id:LINE[k],who:k}]:[]).concat([{id:'i-'+k,at:pa}]);
+ const tok=++S.tok;
+ const next=i=>{if(tok!==S.tok)return;
+  if(i>=seq.length){S.speaker=null;S.timer=setTimeout(()=>{if(tok===S.tok)endInfo()},1500);return}   // fine spiegazione
+  const q=seq[i];S.speaker=q.who||null;
+  loadClip(q.id).then(b=>{if(tok!==S.tok)return;
+   if(b)playClip(b,q.who||'NARRATORE',()=>next(i+1),q.at);
+   else S.timer=setTimeout(()=>next(i+1),q.id==='chime'?0:2500+I.l.join(' ').length*55)})};
  next(0)}
-function makePopup(i){BUILD=i;const p=makePanel(scenes[i],{pos:[0,1.6,-2.5],w:1.8,h:.95,res:1024,click:()=>{hidePopup();stopVoice()},content:{}});
- REG[i].pop();p.el.object3D.visible=false;p.el.classList.remove('clickable');pops[i]=p}
+// chiude la scheda e, se era stata interrotta, riprende la presentazione dalla battuta in corso
+function endInfo(){if(!S.info)return;S.info=false;stopVoice();hidePopup();const r=S.resume;S.resume=null;if(r!=null)startNarr(r)}
+function startNarr(i){stopVoice();hidePopup();S.info=false;S.tok++;S.playing=true;S.idx=i;updListen();
+ try{ensureListener().context.resume()}catch(e){}say(S.tok)}
+function makePopup(i){BUILD=i;const p=makePanel(scenes[i],{pos:[0,1.6,-2.5],w:1.8,h:1.05,res:1024,click:()=>endInfo(),content:{}});
+ REG[i].pop();p.el.object3D.visible=false;p.el.classList.remove('clickable');p.el.classList.add('uibtn');pops[i]=p}
 function refreshClick(){for(const k in REG){const on=k==='ui'?inVR:+k===S.scene;for(const el of REG[k])el.classList.toggle('clickable',on)}}
 
 /* ---------- geometrie ---------- */
@@ -274,6 +288,7 @@ let ui;function buildUI(){ui=document.createElement('a-entity');world.appendChil
  makePanel(ui,{pos:[-.36,.5,-1.55],w:.28,h:.1,res:512,tilt:-38,click:()=>go(S.scene-1),content:{bg:C.light,title:'‹ Indietro',ts:66,tc:'#14213D',align:'center',top:52,radius:100}});
  bListen=makePanel(ui,{pos:[0,.5,-1.55],w:.34,h:.1,res:640,tilt:-38,click:toggle,content:{}});
  makePanel(ui,{pos:[.36,.5,-1.55],w:.28,h:.1,res:512,tilt:-38,click:()=>go(S.scene+1),content:{bg:C.light,title:'Avanti ›',ts:66,tc:'#14213D',align:'center',top:52,radius:100}});
+ for(const el of REG.ui)el.classList.add('uibtn');
 }
 function setSub(text){document.getElementById('subHtml').textContent=text||'';document.getElementById('subHtml').hidden=!text;sub.draw({bg:'rgba(14,26,51,0.85)',radius:60,title:text||(NAMES[S.scene]+' · clicca le parti per saperne di più'),ts:text?42:44,tc:text?C.light:C.muted,align:'center',top:text?28:130,pad:50})}
 function updListen(){bListen.draw({bg:C.coral,title:S.playing?'Ferma':'Ascolta',ts:66,tc:'#14213D',align:'center',top:52,radius:100});
@@ -294,7 +309,7 @@ async function loadClip(id){if(id in clips)return clips[id];
  try{const r=await fetch('audio/'+id+'.mp3');if(!r.ok)throw 0;clips[id]=await ensureListener().context.decodeAudioData(await r.arrayBuffer())}catch(e){clips[id]=null}
  return clips[id]}
 function anchorFor(who){const root=scenes[S.scene].object3D;for(const o of (hl[who]||[])){let p=o;while(p&&p!==root)p=p.parent;if(p)return o}return null}
-function playClip(buf,who,done){const l=ensureListener(),anc=who==='NARRATORE'?null:anchorFor(who);let a;
+function playClip(buf,who,done,at){const l=ensureListener(),anc=at||(who==='NARRATORE'?null:anchorFor(who));let a;
  if(anc){a=new T.PositionalAudio(l);a.setRefDistance(2.5);a.setRolloffFactor(.5);anc.add(a)}else a=new T.Audio(l);
  a.setBuffer(buf);a.onEnded=()=>{a.isPlaying=false;if(a.parent)a.parent.remove(a);done()};a.play();S.cur=a}
 function speak(L,done){if(!hasTTS){S.timer=setTimeout(done,1200+L.t.length*55);return}
@@ -304,8 +319,8 @@ function speak(L,done){if(!hasTTS){S.timer=setTimeout(done,1200+L.t.length*55);r
 function stopVoice(){S.tok++;S.playing=false;S.speaker=null;clearTimeout(S.timer);if(hasTTS)try{speechSynthesis.cancel()}catch(e){}
  if(S.cur){try{S.cur.stop();if(S.cur.parent)S.cur.parent.remove(S.cur)}catch(e){}S.cur=null}
  setSub('');updListen()}
-function toggle(){if(S.playing){stopVoice();return}stopVoice();hidePopup();S.tok++;S.playing=true;S.idx=0;updListen();
- try{ensureListener().context.resume()}catch(e){}say(S.tok)}
+function toggle(){if(S.info){const had=S.resume!=null;endInfo();if(!had)startNarr(0);return}
+ if(S.playing){stopVoice();return}startNarr(0)}
 function say(tok){if(tok!==S.tok)return;const lines=SCRIPT[S.scene];
  if(S.idx>=lines.length){S.playing=false;S.speaker=null;setSub('');updListen();return}
  const L=lines[S.idx];S.speaker=L.who;setSub((L.who==='GABA'?'GABA':L.who.charAt(0)+L.who.slice(1).toLowerCase())+': '+L.t);
@@ -313,7 +328,7 @@ function say(tok){if(tok!==S.tok)return;const lines=SCRIPT[S.scene];
  const id='s'+(S.scene+1)+'-'+String(S.idx+1).padStart(2,'0');
  loadClip(id).then(buf=>{if(tok!==S.tok)return;if(buf)playClip(buf,L.who,done);else speak(L,done)})}
 function showVoices(){const el=document.getElementById('voiceInfo');if(el)el.textContent='Narrazione con voci registrate: alza il volume del visore.'}
-function go(i){stopVoice();hidePopup();S.scene=(i+3)%3;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('')}
+function go(i){S.info=false;S.resume=null;stopVoice();hidePopup();S.scene=(i+3)%3;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('')}
 
 /* ---------- avvio ---------- */
 const sceneEl=document.querySelector('a-scene');
@@ -338,7 +353,7 @@ function build(){
  ['pointerdown','click','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
  sceneEl.addEventListener('enter-vr',unlock);
  // precarica le voci registrate di tutte le scene
- SCRIPT.forEach((lines,si)=>lines.forEach((L,li)=>loadClip('s'+(si+1)+'-'+String(li+1).padStart(2,'0'))));
+ SCRIPT.forEach((lines,si)=>lines.forEach((L,li)=>loadClip('s'+(si+1)+'-'+String(li+1).padStart(2,'0'))));loadClip('chime');
 }
 document.getElementById('bPrev').addEventListener('click',()=>go(S.scene-1));
 document.getElementById('bNext').addEventListener('click',()=>go(S.scene+1));
