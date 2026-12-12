@@ -173,7 +173,7 @@ function endInfo(){if(!S.info)return;S.info=false;stopVoice();hidePopup();const 
 function startNarr(i){stopVoice();hidePopup();S.info=false;S.tok++;S.playing=true;S.idx=i;updListen();
  try{ensureListener().context.resume()}catch(e){}say(S.tok)}
 function makePopup(i){BUILD=i;const p=makePanel(scenes[i],{pos:[0,1.6,-2.5],w:1.8,h:1.05,res:1024,click:()=>endInfo(),content:{}});
- REG[i].pop();p.el.object3D.visible=false;p.el.classList.remove('clickable');p.el.classList.add('uibtn');pops[i]=p}
+ REG[i].pop();p.el.object3D.visible=false;p.el.classList.remove('clickable');pops[i]=p}
 function refreshClick(){for(const k in REG){const on=k==='ui'?inVR:+k===S.scene;for(const el of REG[k])el.classList.toggle('clickable',on)}}
 
 /* ---------- geometrie ---------- */
@@ -346,8 +346,12 @@ function build(){
  if(document.fonts&&document.fonts.load)Promise.all(['700 64px "Space Grotesk"','400 40px Inter','600 40px Inter'].map(f=>document.fonts.load(f))).then(()=>panels.forEach(p=>p.draw())).catch(()=>{});
  showVoices()
  const gaze=document.getElementById('gaze');
- sceneEl.addEventListener('enter-vr',()=>{ui.object3D.visible=true;inVR=true;refreshClick();gaze.setAttribute('visible',true);gaze.setAttribute('raycaster','enabled',true)});
- sceneEl.addEventListener('exit-vr',()=>{ui.object3D.visible=false;inVR=false;refreshClick();gaze.setAttribute('visible',false);gaze.setAttribute('raycaster','enabled',false)});
+ let ctrl=0;const gazeOn=on=>{gaze.setAttribute('visible',on);gaze.setAttribute('raycaster','enabled',on)};
+ document.querySelectorAll('[laser-controls]').forEach(h=>{
+  h.addEventListener('controllerconnected',()=>{ctrl++;gazeOn(false)});
+  h.addEventListener('controllerdisconnected',()=>{ctrl=Math.max(0,ctrl-1);if(inVR&&!ctrl)gazeOn(true)})});
+ sceneEl.addEventListener('enter-vr',()=>{ui.object3D.visible=true;inVR=true;refreshClick();gazeOn(!ctrl)});
+ sceneEl.addEventListener('exit-vr',()=>{ui.object3D.visible=false;inVR=false;refreshClick();gazeOn(false)});
  // il browser del visore sblocca l'audio solo dopo un gesto dell'utente: lo sblocco al primo tocco o clic
  const unlock=()=>{try{ensureListener().context.resume()}catch(e){}};
  ['pointerdown','click','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
