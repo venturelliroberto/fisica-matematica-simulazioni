@@ -541,7 +541,9 @@ function voicesIt(){return hasTTS?speechSynthesis.getVoices().filter(x=>/^it/i.t
 function voiceFor(who){const v=voicesIt();if(!v.length)return null;const g=GENDER[who],re=g==='f'?FEM:MASC;
  const pool=v.filter(x=>re.test(x.name)),list=pool.length?pool:v,top=list.filter(x=>vScore(x)===vScore(list[0]));
  const same=ROLES.filter(r=>GENDER[r]===g);return top[Math.max(0,same.indexOf(who))%top.length]}
-let listener=null;const clips={};
+let listener=null;let clips={};
+function sceneClips(i){const keep={};if(clips.chime)keep.chime=clips.chime;clips=keep;
+ SCRIPT[i].forEach((L,li)=>loadClip('s'+(i+1)+'-'+String(li+1).padStart(2,'0')));loadClip('chime')}
 function ensureListener(){if(!listener){listener=new T.AudioListener();document.querySelector('[camera]').getObject3D('camera').add(listener)}return listener}
 async function loadClip(id){if(id in clips)return clips[id];
  try{const r=await fetch('audio/'+id+'.mp3');if(!r.ok)throw 0;clips[id]=await ensureListener().context.decodeAudioData(await r.arrayBuffer())}catch(e){clips[id]=null}
@@ -549,7 +551,9 @@ async function loadClip(id){if(id in clips)return clips[id];
 function anchorFor(who){const root=scenes[S.scene].object3D;for(const o of (hl[who]||[])){let p=o;while(p&&p!==root)p=p.parent;if(p)return o}return null}
 function playClip(buf,who,done,at){const l=ensureListener(),anc=at||(who==='NARRATORE'?null:anchorFor(who));let a;
  if(anc){a=new T.PositionalAudio(l);a.setRefDistance(2.5);a.setRolloffFactor(.5);anc.add(a)}else a=new T.Audio(l);
- a.setBuffer(buf);a.onEnded=()=>{a.isPlaying=false;if(a.parent)a.parent.remove(a);done()};a.play();S.cur=a}
+ a.setBuffer(buf);a.onEnded=()=>{a.isPlaying=false;if(a.parent)a.parent.remove(a);done()};S.cur=a;
+ const ctx=l.context,go2=()=>{if(S.cur===a)a.play()};
+ if(ctx.state!=='running')ctx.resume().then(go2,go2);else go2()}
 function speak(L,done){if(!hasTTS){S.timer=setTimeout(done,1200+L.t.length*55);return}
  const u=new SpeechSynthesisUtterance(L.t);u.lang='it-IT';const v=voiceFor(L.who);if(v)u.voice=v;
  u.pitch=1;u.rate=(VOICE[L.who]||{}).rate||1;u.onend=done;u.onerror=done;
@@ -566,7 +570,7 @@ function say(tok){if(tok!==S.tok)return;const lines=SCRIPT[S.scene];
  const id='s'+(S.scene+1)+'-'+String(S.idx+1).padStart(2,'0');
  loadClip(id).then(buf=>{if(tok!==S.tok)return;if(buf)playClip(buf,L.who,done);else speak(L,done)})}
 function showVoices(){const el=document.getElementById('voiceInfo');if(el)el.textContent='Narrazione con voci registrate: alza il volume del visore.'}
-function go(i){S.info=false;S.resume=null;stopVoice();hidePopup();S.scene=(i+NS)%NS;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('')}
+function go(i){S.info=false;S.resume=null;stopVoice();hidePopup();S.scene=(i+NS)%NS;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('');sceneClips(S.scene)}
 
 /* ---------- avvio ---------- */
 const sceneEl=document.querySelector('a-scene');
@@ -597,7 +601,7 @@ function build(){
  ['pointerdown','click','touchend','keydown'].forEach(ev=>addEventListener(ev,unlock,{passive:true}));
  sceneEl.addEventListener('enter-vr',unlock);
  // precarica le voci registrate di tutte le scene
- SCRIPT.forEach((lines,si)=>lines.forEach((L,li)=>loadClip('s'+(si+1)+'-'+String(li+1).padStart(2,'0'))));loadClip('chime');
+ // gli audio si caricano scena per scena (vedi sceneClips in go)
 }
 document.getElementById('bPrev').addEventListener('click',()=>go(S.scene-1));
 document.getElementById('bNext').addEventListener('click',()=>go(S.scene+1));
