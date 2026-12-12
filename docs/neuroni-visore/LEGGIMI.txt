@@ -1,4 +1,4 @@
-COME COMUNICANO I NEURONI - versione per visore
+DAL NEURONE ALLE DIPENDENZE - versione per visore (8 ambienti)
 
 Contenuto della cartella
 - index.html         la scena (si apre nel browser)

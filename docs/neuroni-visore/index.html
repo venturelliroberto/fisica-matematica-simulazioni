@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Come comunicano i neuroni – versione per visore</title>
-<meta name="claude:search" content="Scena 3D immersiva per visore VR, da guardare a 360 gradi, su come comunicano i neuroni: il neurone, la sinapsi chimica e quattro neurotrasmettitori. Tre ambienti con modelli animati, pannelli di testo grandi e una narrazione a più voci con sottotitoli. Simile a un'esperienza WebXR didattica o a una lezione in realtà virtuale.">
+<title>Dal neurone alle dipendenze – versione per visore</title>
+<meta name="claude:search" content="Scena 3D immersiva per visore VR, da guardare a 360 gradi, che va dal neurone alle dipendenze: neurone, sinapsi, neurotrasmettitori, neuroplasticità, dopamina ed errore di previsione, sistema della ricompensa, dipendenze e benessere. Otto ambienti con modelli animati, esperimenti interattivi, pannelli di testo grandi e una narrazione a più voci con sottotitoli. Simile a un'esperienza WebXR didattica o a una lezione in realtà virtuale.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
 <style>
 body{margin:0;background:#0E1A33;color:#F7F6F1;font:16px/1.5 Inter,Arial,sans-serif;overflow:hidden}
@@ -23,8 +23,8 @@ body{margin:0;background:#0E1A33;color:#F7F6F1;font:16px/1.5 Inter,Arial,sans-se
 </head>
 <body>
 <div id="hud">
-<h1>Come comunicano i neuroni</h1>
-<p id="hudInfo">Versione per visore · 3 ambienti. Trascina per guardarti intorno, usa i pulsanti in basso e clicca sulle parti per saperne di più. Con il visore premi “VR” in basso a destra e punta i pulsanti con il controller o con lo sguardo.</p>
+<h1>Dal neurone alle dipendenze</h1>
+<p id="hudInfo">Versione per visore · 8 ambienti. Trascina per guardarti intorno, usa i pulsanti in basso e clicca sulle parti per saperne di più. Con il visore premi “VR” in basso a destra e punta i pulsanti con il controller o con lo sguardo.</p>
 <p id="voiceInfo" style="margin-top:6px;color:#F4A261"></p>
 </div>
 <p id="subHtml" hidden></p>
@@ -51,14 +51,14 @@ body{margin:0;background:#0E1A33;color:#F7F6F1;font:16px/1.5 Inter,Arial,sans-se
 <script>
 {
 const C={bg:'#0E1A33',panel:'rgba(20,33,61,0.92)',blue:'#4C8FD0',light:'#F7F6F1',orange:'#F4A261',coral:'#E76F51',muted:'#C9D6E8',pale:'#F2B8A0'};
-const T=THREE;
+const T=THREE;const CL=v=>Math.min(.999,Math.max(0,v));
 const panels=[];
-let BUILD=0;const REG={0:[],1:[],2:[],ui:[]};let inVR=false;
+const NS=8;const HITS=[];let BUILD=0;const REG={ui:[]};for(let n=0;n<NS;n++)REG[n]=[];let inVR=false;
 const hl={};          // chi parla -> oggetti da far pulsare
 const S={scene:0,playing:false,idx:0,speaker:null,timer:null,tok:0,info:false,resume:null};
 
 /* ---------- copione a più voci ---------- */
-const NAMES=['1/3 · Il neurone','2/3 · La sinapsi chimica','3/3 · I neurotrasmettitori'];
+const NAMES=['1/8 · Il neurone','2/8 · La sinapsi chimica','3/8 · I neurotrasmettitori','4/8 · Il cervello cambia','5/8 · Dopamina e aspettative','6/8 · Il sistema della ricompensa','7/8 · Quando diventa dipendenza','8/8 · Proteggere l’equilibrio'];
 const SCRIPT=[
  [{who:'NARRATORE',t:'Dentro la nostra testa lavorano circa ottantasei miliardi di cellule specializzate.'},
   {who:'NEURONE',t:'Piacere, sono una di loro. Con i dendriti ascolto i vicini, nel corpo cellulare decido, e lungo l’assone mando il mio messaggio, come un impulso elettrico.'},
@@ -71,12 +71,35 @@ const SCRIPT=[
   {who:'SEROTONINA',t:'Io regolo l’umore e il modo in cui elaboriamo ciò che vediamo e sentiamo.'},
   {who:'GABA',t:'Io sono il freno: calmo l’attività dei neuroni.'},
   {who:'GLUTAMMATO',t:'E io l’acceleratore: senza di me non si impara e non si ricorda.'},
-  {who:'NARRATORE',t:'Freno e acceleratore devono stare in equilibrio. Nelle prossime sezioni vedremo che cosa succede quando una sostanza lo altera.'}]
+  {who:'NARRATORE',t:'Freno e acceleratore devono stare in equilibrio. Nelle prossime sezioni vedremo che cosa succede quando una sostanza lo altera.'}],
+ [{who:'NARRATORE',t:'Il cervello non è un organo immutabile: cambia con le esperienze, con l’apprendimento e con l’ambiente. Questa capacità si chiama neuroplasticità.'},
+  {who:'STUDENTE',t:'Quindi anche il mio cervello sta cambiando adesso?'},
+  {who:'NARRATORE',t:'Sì. Quando impari una lingua o ti alleni in uno sport, alcune connessioni tra i neuroni si rafforzano, altre si indeboliscono o si riorganizzano. Premi Ripeti e guarda il percorso arancione.'},
+  {who:'NARRATORE',t:'La neuroplasticità è una risorsa, ma non è automaticamente positiva. Pensa a quante volte prendi il telefono quasi senza accorgertene: anche le abitudini sono apprendimento.'}],
+ [{who:'DOPAMINA',t:'Mi chiamano la molecola del piacere. È una definizione suggestiva, ma incompleta.'},
+  {who:'DOPAMINA',t:'Io aiuto a capire che cosa è importante, che cosa merita attenzione e verso quale obiettivo vale la pena muoversi. Conto molto anche nell’attesa.'},
+  {who:'NARRATORE',t:'Il cervello confronta continuamente ciò che si aspetta con ciò che accade. Se una ricompensa è migliore del previsto, nasce un segnale di apprendimento. Si chiama errore di previsione della ricompensa.'},
+  {who:'NARRATORE',t:'Fai l’esperimento: premi Prova più volte. All’inizio la ricompensa è una sorpresa; poi il segnale si sposta sulla luce che la annuncia. Infine prova Senza ricompensa: il segnale cala.'}],
+ [{who:'NARRATORE',t:'Nel cervello alcuni circuiti ci aiutano a riconoscere e ad apprendere il valore delle esperienze: l’area tegmentale ventrale, il nucleus accumbens e la corteccia prefrontale.'},
+  {who:'DOPAMINA',t:'Io parto dall’area tegmentale ventrale e porto la spinta verso ciò che desideriamo.'},
+  {who:'CORTECCIA',t:'E io, la corteccia prefrontale, aiuto a valutare le conseguenze, a pianificare e, quando serve, a fermarsi o a rimandare.'},
+  {who:'STUDENTE',t:'Ma è vero che prima dei venticinque anni non sappiamo decidere?'},
+  {who:'NARRATORE',t:'No. Significa solo che alcune funzioni di regolazione continuano a svilupparsi nel tempo. La sfida non è eliminare il desiderio, ma imparare a orientarlo.'}],
+ [{who:'NARRATORE',t:'Le dipendenze non sono semplicemente una questione di piacere o di mancanza di volontà. Sono condizioni complesse, in cui il rapporto con una sostanza o un comportamento diventa sempre più rigido e difficile da controllare.'},
+  {who:'NARRATORE',t:'Sostanze diverse agiscono con meccanismi diversi, ma possono coinvolgere i circuiti della ricompensa. Con l’esposizione ripetuta il cervello si adatta: premi Esposizione ripetuta e osserva la risposta.'},
+  {who:'STUDENTE',t:'E gli schermi? Videogiochi e social possono dare dipendenza?'},
+  {who:'NARRATORE',t:'Offrono novità e ricompense imprevedibili, che favoriscono la ripetizione. Ma usare molto il telefono non significa avere una dipendenza: il problema nasce quando si perde il controllo e il comportamento continua nonostante le conseguenze.'},
+  {who:'NARRATORE',t:'Per questo non basta dire a qualcuno di avere più forza di volontà. La dipendenza è una condizione di salute, che può richiedere un aiuto professionale.'}],
+ [{who:'NARRATORE',t:'Non esiste un modo per resettare il cervello in poche ore. Possiamo però costruire abitudini che favoriscono benessere, motivazione e capacità di regolarci.'},
+  {who:'NARRATORE',t:'Guardati intorno: sonno, movimento, relazioni, uso consapevole del digitale, attesa e concentrazione. E, quando serve, chiedere aiuto.'},
+  {who:'CORTECCIA',t:'Chiedere aiuto è una scelta di responsabilità, non un segno di debolezza.'},
+  {who:'STUDENTE',t:'Allora che cosa mi porto a casa?'},
+  {who:'NARRATORE',t:'Tre domande. Quali attività scelgo davvero? Quali abitudini mi fanno stare bene? Come posso usare la tecnologia senza lasciare che decida lei per me?'}]
 ];
-const ROLES=['NARRATORE','NEURONE','RECETTORE','DOPAMINA','SEROTONINA','GABA','GLUTAMMATO'];
+const ROLES=['NARRATORE','NEURONE','RECETTORE','DOPAMINA','SEROTONINA','GABA','GLUTAMMATO','CORTECCIA','STUDENTE'];
 // tono naturale: nessuna alterazione dell'altezza, solo piccole differenze di velocità
-const VOICE={NARRATORE:{rate:.97},NEURONE:{rate:1},RECETTORE:{rate:.98},DOPAMINA:{rate:1.03},SEROTONINA:{rate:.97},GABA:{rate:.93},GLUTAMMATO:{rate:1.04}};
-const GENDER={NARRATORE:'f',NEURONE:'m',RECETTORE:'f',DOPAMINA:'m',SEROTONINA:'f',GABA:'m',GLUTAMMATO:'f'};
+const VOICE={NARRATORE:{rate:.97},NEURONE:{rate:1},RECETTORE:{rate:.98},DOPAMINA:{rate:1.03},SEROTONINA:{rate:.97},GABA:{rate:.93},GLUTAMMATO:{rate:1.04},CORTECCIA:{rate:.95},STUDENTE:{rate:1.08}};
+const GENDER={NARRATORE:'f',NEURONE:'m',RECETTORE:'f',DOPAMINA:'m',SEROTONINA:'f',GABA:'m',GLUTAMMATO:'f',CORTECCIA:'f',STUDENTE:'m'};
 const FEM=/elsa|isabella|alice|federica|paola|carla|chiara|fiamma|imelda|irma|palmira|pierina|serena|giorgia|bianca|francesca|elena|silvia|emma/i;
 const MASC=/diego|giuseppe|luca|cosimo|riccardo|benigno|calimero|gianni|lisandro|rinaldo|marco|paolo|giorgio|roberto|alessandro/i;
 const hasTTS='speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
@@ -87,11 +110,13 @@ function wrap(x,txt,cx,y,maxW,lh){const words=String(txt).split(' ');let line=''
  for(const w of words){const test=line?line+' '+w:w;if(x.measureText(test).width>maxW&&line){x.fillText(line,cx,y);y+=lh;line=w}else line=test}
  if(line){x.fillText(line,cx,y);y+=lh}return y}
 function drawCard(cv,o){const x=cv.getContext('2d'),W=cv.width,H=cv.height,pad=o.pad??56;x.clearRect(0,0,W,H);
- if(o.bg){x.fillStyle=o.bg;rr(x,0,0,W,H,o.radius??44);x.fill()}
- if(o.border){x.strokeStyle=o.border;x.lineWidth=8;rr(x,4,4,W-8,H-8,o.radius??44);x.stroke()}
+ const rad=Math.min(o.radius??44,H/2,W/2);
+ if(o.bg){x.fillStyle=o.bg;rr(x,0,0,W,H,rad);x.fill()}
+ if(o.border){x.strokeStyle=o.border;x.lineWidth=8;rr(x,4,4,W-8,H-8,Math.max(4,rad-4));x.stroke()}
  x.textBaseline='top';x.textAlign=o.align||'left';const cx=o.align==='center'?W/2:pad;
  let y=o.top??pad;
  if(o.valign==='middle'){const fs=o.ts||56;y=(H-fs)/2}
+ if(o.icon&&typeof ICON!=='undefined'&&ICON[o.icon])ICON[o.icon](x,W/2,o.itop||52,o.isz||170,o.ic||C.orange);
  if(o.eyebrow){const s=o.es||34;x.font=`600 ${s}px Inter, Arial, sans-serif`;x.fillStyle=o.ec||C.orange;x.fillText(o.eyebrow,cx,y);y+=s*1.6}
  if(o.title){const s=o.ts||64;x.font=`700 ${s}px "Space Grotesk", Inter, Arial, sans-serif`;x.fillStyle=o.tc||C.light;y=wrap(x,o.title,cx,y,W-2*pad,s*1.12);y+=o.tgap??22}
  for(const l of (o.lines||[])){const it=typeof l==='string'?{t:l}:l,s=o.ls||40;x.font=`${it.b?600:400} ${s}px Inter, Arial, sans-serif`;x.fillStyle=it.c||o.lc||C.muted;y=wrap(x,it.t,cx,y,W-2*pad,s*1.32);y+=o.gap??14}
@@ -112,7 +137,7 @@ function makePanel(parent,{pos,w,h,content,res=1024,tilt=0,click}){
   el.addEventListener('mouseleave',()=>el.object3D.scale.setScalar(1));}
  return p}
 function polar(deg,r,y){const a=deg*Math.PI/180;return[Math.sin(a)*r,y,-Math.cos(a)*r]}
-function label(parent,txt,pos,w=1.5,k){return makePanel(parent,{pos,w,h:w*0.2,res:900,click:k?ev=>showInfo(k,ev.detail.intersection.point):null,content:{title:txt,ts:78,align:'center',top:50,tc:C.light}})}
+function label(parent,txt,pos,w=1.5,k){return makePanel(parent,{pos,w,h:.3,res:Math.round(600*w),click:k?ev=>showInfo(k,ev.detail.intersection.point):null,content:{title:txt,ts:78,align:'center',top:50,tc:C.light}})}
 
 /* ---------- schede informative (clic con il controller) ---------- */
 const INFO={
@@ -133,7 +158,29 @@ const INFO={
  DOPAMINA:{t:'Dopamina',l:['Prodotta soprattutto da piccoli gruppi di neuroni','nel mesencefalo, una regione profonda del cervello.']},
  SEROTONINA:{t:'Serotonina',l:['Gran parte della serotonina del corpo','si trova nell’intestino, non nel cervello.']},
  GABA:{t:'GABA',l:['Apre canali per lo ione cloro:','il neurone diventa più difficile da attivare.']},
- GLUTAMMATO:{t:'Glutammato',l:['È il neurotrasmettitore eccitatorio','più diffuso nel cervello.']}};
+ GLUTAMMATO:{t:'Glutammato',l:['È il neurotrasmettitore eccitatorio','più diffuso nel cervello.']},
+ plasticita:{t:'Neuroplasticità',l:['Il cervello cambia con esperienze, apprendimento e ambiente.','Le connessioni si rafforzano, si indeboliscono o si riorganizzano.']},
+ abitudine:{t:'Abitudine',l:['Un gesto ripetuto può diventare automatico:','basta una notifica o un momento di noia per ripeterlo.']},
+ attesa:{t:'Il valore dell’attesa',l:['Parte della motivazione nasce dall’anticipazione:','un messaggio atteso, un viaggio, un traguardo sportivo.']},
+ ricompensa:{t:'Non solo piacere',l:['La dopamina segnala che cosa è importante','e verso quale obiettivo vale la pena muoversi.']},
+ rpe:{t:'Errore di previsione',l:['Ricompensa migliore del previsto: segnale di apprendimento.','Peggiore del previsto: il cervello aggiorna le aspettative.']},
+ vta:{t:'Area tegmentale ventrale',l:['Neuroni del mesencefalo che producono dopamina.','Inviano segnali al nucleus accumbens e alla corteccia prefrontale.']},
+ accumbens:{t:'Nucleus accumbens',l:['Partecipa alla motivazione','e all’apprendimento delle ricompense.']},
+ prefrontale:{t:'Corteccia prefrontale',l:['Aiuta a valutare le conseguenze, a pianificare e a fermarsi.','Continua a maturare in adolescenza e nella prima età adulta.']},
+ equilibrio:{t:'Spinta e regolazione',l:['Due esigenze che devono collaborare:','cercare ciò che desideriamo e saperci regolare.']},
+ adattamento:{t:'Il cervello si adatta',l:['Con l’esposizione ripetuta i circuiti cambiano.','Qui è molto semplificato: meno recettori, risposta più debole.']},
+ tolleranza:{t:'Tolleranza',l:['Per ottenere alcuni effetti','può servire una quantità maggiore della sostanza.']},
+ craving:{t:'Craving',l:['Desiderio intenso','e talvolta difficile da controllare.']},
+ controllo:{t:'Perdita di controllo',l:['Difficoltà a limitare','o a interrompere il consumo.']},
+ astinenza:{t:'Astinenza',l:['Sintomi fisici o psicologici quando si interrompe','o si riduce l’assunzione.']},
+ persistenza:{t:'Persistenza nonostante i danni',l:['Il comportamento continua','anche quando le conseguenze negative sono evidenti.']},
+ schermi:{t:'E gli schermi?',l:['Gioco d’azzardo e gaming patologici sono riconosciuti dall’OMS (ICD-11).','Non tutte le attività digitali sono classificate come dipendenze.']},
+ sonno:{t:'Sonno',l:['Adolescenti: in genere 8–10 ore. Adulti: almeno 7.','Qualità e regolarità contano quanto la durata.']},
+ movimento:{t:'Movimento',l:['L’attività fisica regolare sostiene la salute del cervello.','Camminare o andare in bici è già un buon inizio.']},
+ relazioni:{t:'Relazioni',l:['Incontro, confronto e condivisione fanno parte del benessere.','La connessione digitale non sostituisce la vicinanza.']},
+ digitale:{t:'Stimoli digitali',l:['Meno notifiche inutili, momenti scelti per i social,','telefono lontano durante studio e riposo.']},
+ concentrazione:{t:'Attesa e concentrazione',l:['Finire un’attività prima della successiva,','tollerare un po’ di noia, lavorare per obiettivi.']},
+ aiuto:{t:'Chiedere aiuto',l:['Parlarne con una persona di fiducia o con un professionista','è una scelta di responsabilità, non di debolezza.']}};
 const LINE={DOPAMINA:'s3-01',SEROTONINA:'s3-02',GABA:'s3-03',GLUTAMMATO:'s3-04'};
 const pops={};
 function hidePopup(){for(const k in pops){pops[k].el.object3D.visible=false;pops[k].el.classList.remove('clickable')}}
@@ -185,7 +232,7 @@ function bond(a,b,r,m){a=new T.Vector3(...a);b=new T.Vector3(...b);const d=new T
 const add=(arr,k,o)=>{(hl[k]=hl[k]||[]).push(o)};
 
 const world=document.getElementById('world');
-const scenes=[0,1,2].map(()=>{const e=document.createElement('a-entity');world.appendChild(e);return e});
+const scenes=Array.from({length:NS},()=>{const e=document.createElement('a-entity');world.appendChild(e);return e});
 const anim={};
 
 /* SCENA 1 – il neurone: modello 3D del progetto (neurone_3d.glb) */
@@ -235,8 +282,8 @@ function buildNeuron(){const e=scenes[0];
 }
 
 /* SCENA 2 – la sinapsi */
-function buildSynapse(){const e=scenes[1],g=new T.Group(),hit=document.createElement('a-entity');e.appendChild(hit);hit.object3D.add(g);
- hit.classList.add('clickable');REG[1].push(hit);
+function buildSynapse(){const e=scenes[1],g=new T.Group(),hit=document.createElement('a-entity');e.appendChild(hit);hit.setObject3D('grp',g);
+ hit.classList.add('clickable');REG[1].push(hit);HITS.push(hit);
  hit.addEventListener('click',ev=>{const r=keyFromEvent(ev);if(r.k){flashKey(g,r.k);showInfo(r.k,r.pt)}});
  const Z=-4.8;
  const pre=sphere(2.3,mat(C.blue,{transparent:true,opacity:.35,emissive:'#0b2a4a',depthWrite:false}),[0,4.6,Z]);g.add(pre);add(hl,'NEURONE',pre);pre.raycast=()=>{};
@@ -268,7 +315,7 @@ function buildMessengers(){const e=scenes[2];
   {k:'GLUTAMMATO',n:'Glutammato',a:66,c:C.coral,kind:'plus',sub:'Eccitatorio: accelera',txt:'Il principale acceleratore, chiave per memoria e apprendimento.'}];
  const spinners=[];
  for(const d of defs){const p=polar(d.a,4,2.1),g=new T.Group();g.position.set(...p);g.rotation.y=Math.atan2(-p[0],-p[2]);
-  const hit=document.createElement('a-entity');e.appendChild(hit);hit.object3D.add(g);hit.classList.add('clickable');REG[2].push(hit);
+  const hit=document.createElement('a-entity');e.appendChild(hit);hit.setObject3D('grp',g);hit.classList.add('clickable');REG[2].push(hit);HITS.push(hit);
   hit.addEventListener('click',ev=>showInfo(d.k,ev.detail.intersection.point));add(hl,d.k,g);
   const m=mat(d.c,{emissive:d.c===C.coral?'#3a1208':'#0b2a4a'}),inner=new T.Group();g.add(inner);
   if(d.kind==='chain'){const pts=[[-.32,.15,0],[.25,.08,0],[-.05,-.32,0]];pts.forEach(q=>inner.add(sphere(.22,m,q)));inner.add(bond(pts[0],pts[1],.06,m));inner.add(bond(pts[1],pts[2],.06,m));spinners.push(inner)}
@@ -279,6 +326,197 @@ function buildMessengers(){const e=scenes[2];
   add(hl,d.k,card.el.object3D)}
  makePanel(e,{pos:polar(0,4.6,3.45),w:3.4,h:.5,res:1400,content:{title:'Freno e acceleratore devono restare in equilibrio',ts:72,align:'center',top:44,tc:C.light}});
  anim.messengers=t=>{spinners.forEach((s,i)=>{s.rotation.z=t/2600+i;s.position.y=Math.sin(t/900+i)*.06})};
+}
+
+/* ================== SCENE 4-8: dal neurone alle dipendenze (dalla guida "Biochimica delle dipendenze") ================== */
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// pulsante 3D dentro una scena (usabile anche con lo sguardo)
+function btn(parent,txt,pos,w,cb,bg){const p=makePanel(parent,{pos,w,h:.24,res:Math.round(420*w),click:cb,content:{bg:bg||C.light,title:txt,ts:50,tc:'#14213D',align:'center',valign:'middle',radius:100,pad:16}});p.el.classList.add('uibtn');return p}
+// pannello di spiegazione a sinistra, uguale in tutte le nuove scene
+function explain(e,eyebrow,title,lines){return makePanel(e,{pos:polar(-60,3,1.75),w:2.1,h:1.75,content:{bg:C.panel,eyebrow,title,ts:62,lines,ls:38,gap:12}})}
+// entità cliccabile che contiene oggetti 3D con userData.k (chiave della scheda informativa)
+function hitGroup(e,i){const g=new T.Group(),hit=document.createElement('a-entity');e.appendChild(hit);hit.setObject3D('grp',g);
+ hit.classList.add('clickable');REG[i].push(hit);HITS.push(hit);hit.addEventListener('click',ev=>{const r=keyFromEvent(ev);if(r.k)showInfo(r.k,r.pt)});return g}
+function canvasPlane(parent,pos,w,h,res,click){const el=document.createElement('a-entity');parent.appendChild(el);
+ const cv=document.createElement('canvas');cv.width=res;cv.height=Math.round(res*h/w);const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+ el.setObject3D('mesh',new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true,side:T.DoubleSide,depthWrite:false})));
+ el.setAttribute('position',{x:pos[0],y:pos[1],z:pos[2]});el.setAttribute('rotation',{x:0,y:faceRot(pos[0],pos[2]),z:0});
+ if(click){el.classList.add('clickable');REG[BUILD].push(el);el.addEventListener('click',click)}
+ return{el,cv,ctx:cv.getContext('2d'),tex}}
+const glow=(c,o)=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,blending:T.AdditiveBlending,depthWrite:false});
+
+/* ---------- SCENA 4: il cervello cambia (neuroplasticità) ---------- */
+function buildPlasticity(){const i=4-1,e=scenes[i],g=hitGroup(e,i),R=rng(11);
+ const path=[[-2.3,2.0,-4.6],[-1.15,2.55,-4.85],[0,1.9,-4.55],[1.15,2.6,-4.85],[2.3,2.05,-4.6]].map(p=>new T.Vector3(...p));
+ const others=[];for(let n=0;n<13;n++)others.push(new T.Vector3(-2.7+R()*5.4,1.1+R()*2.4,-4.2-R()*1.2));
+ const all=path.concat(others),mN=mat('#7E78E6',{emissive:'#1d1450'}),mE=mat('#4C6A9A',{emissive:'#0d1a40'});
+ all.forEach((p,n)=>{const s=sphere(n<5?.19:.14,n<5?mat('#9C8CF0',{emissive:'#2a1d70'}):mN,[p.x,p.y,p.z]);s.userData.k=n<5?'abitudine':'plasticita';g.add(s)});
+ // collegamenti di fondo: ogni neurone ai due più vicini
+ all.forEach((p,n)=>{all.map((q,m)=>({m,d:p.distanceTo(q)})).filter(o=>o.m!==n).sort((a,b)=>a.d-b.d).slice(0,2).forEach(o=>{
+  if(n<5&&o.m<5)return;const c=bond([p.x,p.y,p.z],[all[o.m].x,all[o.m].y,all[o.m].z],.012,mE);c.userData.k='plasticita';g.add(c)})});
+ // il percorso che si rafforza con la ripetizione
+ const mP=mat(C.orange,{emissive:'#3a1a05'}),edges=[];
+ for(let n=0;n<4;n++){const c=bond([path[n].x,path[n].y,path[n].z],[path[n+1].x,path[n+1].y,path[n+1].z],.05,mP);c.userData.k='abitudine';g.add(c);edges.push(c)}
+ const curve=new T.CatmullRomCurve3(path),pulses=[];
+ const P={w:.1,reps:0,spawn:[]};
+ function fire(){const s=sphere(.09,new T.MeshBasicMaterial({color:'#FFF4C2'}),[0,0,0]);s.add(sphere(.2,glow('#FFE08A',.35),[0,0,0]));s.raycast=()=>{};s.children[0].raycast=()=>{};g.add(s);pulses.push({s,t0:performance.now()})}
+ const status=makePanel(e,{pos:[0,3.45,-4.4],w:3.4,h:.42,res:1400,content:{}});
+ function upd(){const w=P.w,lab=w<.3?'debole':w<.6?'più forte':w<.85?'forte':'fortissimo: abitudine quasi automatica';
+  status.draw({title:'Ripetizioni: '+P.reps+' · collegamento '+lab,ts:58,align:'center',top:40,tc:w<.85?C.light:C.orange});
+  for(const c of edges){const k=.3+w*1.9;c.scale.set(k,1,k);c.material.emissive.setRGB(.2+w*.75,.08+w*.35,.02)}}
+ btn(e,'Ripeti',[-.62,.95,-3.2],.95,()=>{P.reps++;P.w=Math.min(1,P.w+.18);fire();upd()},C.orange);
+ btn(e,'Non ripetere',[.62,.95,-3.2],1.15,()=>{P.reps=Math.max(0,P.reps-1);P.w=Math.max(.1,P.w-.18);upd()});
+ upd();let last=0;
+ anim.plast=t=>{const now=performance.now();
+  // quando il collegamento è forte, il segnale parte quasi da solo
+  if(P.w>.6&&now-last>(2600-P.w*1700)){fire();last=now}
+  for(let n=pulses.length-1;n>=0;n--){const q=pulses[n],k=(now-q.t0)/(1700-P.w*700);if(k>=1){g.remove(q.s);pulses.splice(n,1);continue}q.s.position.copy(curve.getPointAt(CL(k)))}};
+ explain(e,'4 · LA NEUROPLASTICITÀ','Il cervello cambia',[
+  'Con esperienze, studio e abitudini le connessioni tra neuroni si rafforzano, si indeboliscono o si riorganizzano.',
+  'Premi “Ripeti”: il percorso arancione diventa più forte, fino a partire quasi da solo.',
+  {t:'Ciò che ripetiamo contribuisce a modellare il cervello.',c:C.orange,b:1}]);
+}
+
+/* ---------- SCENA 5: dopamina e aspettative (errore di previsione della ricompensa) ---------- */
+function buildRPE(){const i=5-1,e=scenes[i],g=hitGroup(e,i);
+ const L=new T.Vector3(-2.15,2.5,-3.7),Rw=new T.Vector3(-2.15,1.55,-3.7);
+ const lamp=sphere(.24,mat('#FFF1C9',{emissive:'#000000',roughness:.2}),[L.x,L.y,L.z]);lamp.userData.k='attesa';g.add(lamp);
+ const halo=sphere(.5,glow('#FFE08A',0),[L.x,L.y,L.z]);halo.raycast=()=>{};g.add(halo);
+ const star=new T.Mesh(new T.OctahedronGeometry(.3),mat('#F2C14E',{emissive:'#6a4a05',metalness:.3,roughness:.25}));star.position.copy(Rw);star.userData.k='ricompensa';star.visible=false;g.add(star);
+ label(e,'segnale luminoso',[L.x,L.y+.48,L.z+.05],1.5,'attesa');label(e,'ricompensa',[Rw.x,Rw.y-.5,Rw.z+.05],1.3,'ricompensa');
+ const ch=canvasPlane(e,[.55,2.0,-3.95],2.9,1.65,1150,ev=>showInfo('rpe',ev.detail.intersection.point));add(hl,'DOPAMINA',ch.el.object3D);
+ const Rs={V:0,trial:0,run:false,t0:0,rew:true,cur:[],prev:null,msg:'Premi “Prova” per iniziare l’esperimento',Vb:0};
+ const D=4.2,TC=1.0,TR=2.5,G=(x,s)=>Math.exp(-x*x/(2*s*s));
+ // segnale alla luce proporzionale all'aspettativa; alla ricompensa proporzionale all'errore di previsione
+ const act=(t,V,rew)=>Math.max(0,.2+.03*Math.sin(t*37)+.02*Math.sin(t*91)+.75*V*G(t-TC-.15,.12)+(rew?.75*(1-V)*G(t-TR-.15,.12):-.19*V*Math.min(1,1.6*G(t-TR-.25,.22))));
+ function draw(){const x=ch.ctx,W=ch.cv.width,H=ch.cv.height;x.clearRect(0,0,W,H);x.fillStyle=C.panel;rr(x,0,0,W,H,40);x.fill();
+  x.textBaseline='top';x.textAlign='left';x.fillStyle=C.light;x.font='700 50px "Space Grotesk", Inter, sans-serif';x.fillText('Attività dei neuroni a dopamina',50,34);
+  x.font='400 30px Inter, sans-serif';x.fillStyle=C.muted;x.fillText('schema semplificato · prova n. '+Rs.trial,50,96);
+  const X0=70,X1=W-260,Y0=H-170,Y1=170,sx=t=>X0+(X1-X0)*t/D,sy=a=>Y0-(Y0-Y1)*a/1.0;
+  x.strokeStyle='#3B5078';x.lineWidth=3;x.beginPath();x.moveTo(X0,sy(.2));x.lineTo(X1,sy(.2));x.stroke();
+  x.setLineDash([12,10]);x.strokeStyle='#FFE08A';x.beginPath();x.moveTo(sx(TC),Y1-10);x.lineTo(sx(TC),Y0+10);x.stroke();
+  x.strokeStyle=Rs.rew?'#F2C14E':'#8A96A8';x.beginPath();x.moveTo(sx(TR),Y1-10);x.lineTo(sx(TR),Y0+10);x.stroke();x.setLineDash([]);
+  x.font='600 30px Inter, sans-serif';x.fillStyle='#FFE08A';x.fillText('luce',sx(TC)-28,Y0+20);x.fillStyle=Rs.rew?'#F2C14E':C.muted;x.fillText(Rs.rew?'ricompensa':'nessuna ricompensa',sx(TR)-60,Y0+20);
+  const line=(arr,c,wd)=>{if(arr.length<2)return;x.strokeStyle=c;x.lineWidth=wd;x.beginPath();arr.forEach((p,n)=>n?x.lineTo(sx(p[0]),sy(p[1])):x.moveTo(sx(p[0]),sy(p[1])));x.stroke()};
+  if(Rs.prev)line(Rs.prev,'rgba(201,214,232,0.28)',5);line(Rs.cur,C.coral,7);
+  // barra dell'aspettativa
+  const bx=W-190,bw=60,by0=Y0,by1=Y1;x.fillStyle='#1E2F52';x.fillRect(bx,by1,bw,by0-by1);x.fillStyle=C.blue;const v=Rs.run?Rs.Vb:Rs.V;x.fillRect(bx,by0-(by0-by1)*v,bw,(by0-by1)*v);
+  x.fillStyle=C.light;x.font='600 28px Inter, sans-serif';x.textAlign='center';x.fillText('aspettativa',bx+bw/2,by1-44);x.fillText(Math.round(v*100)+'%',bx+bw/2,by0+20);
+  x.textAlign='left';x.font='600 36px Inter, sans-serif';x.fillStyle=C.orange;x.fillText(Rs.msg,50,H-78);ch.tex.needsUpdate=true}
+ function trial(rew){if(Rs.run)return;Rs.run=true;Rs.rew=rew;Rs.t0=performance.now();Rs.prev=Rs.cur.length?Rs.cur:null;Rs.cur=[];Rs.Vb=Rs.V;Rs.trial++;Rs.msg='Osserva la luce…';star.visible=false}
+ btn(e,'Prova',[-.6,.95,-3.45],.9,()=>trial(true),C.orange);
+ btn(e,'Senza ricompensa',[.62,.95,-3.45],1.45,()=>trial(false));
+ btn(e,'Ricomincia',[1.88,.95,-3.45],.95,()=>{if(Rs.run)return;Object.assign(Rs,{V:0,trial:0,cur:[],prev:null,msg:'Premi “Prova” per iniziare l’esperimento'});draw()});
+ draw();
+ anim.rpe=t=>{const now=performance.now();star.rotation.y=now/700;
+  if(!Rs.run){lamp.material.emissive.setRGB(0,0,0);halo.material.opacity=0;return}
+  const tt=(now-Rs.t0)/1000;Rs.cur.push([Math.min(tt,D),act(Math.min(tt,D),Rs.Vb,Rs.rew)]);
+  const on=tt>TC&&tt<TR+.8;lamp.material.emissive.setRGB(on?1:0,on?.85:0,on?.4:0);halo.material.opacity=on?.35:0;
+  if(Rs.rew&&tt>TR&&tt<D){star.visible=true;star.scale.setScalar(Math.min(1,(tt-TR)*4))}
+  if(tt>TR+.4&&tt<TR+.5){const pe=(Rs.rew?1:0)-Rs.Vb;
+   Rs.msg=pe>.55?'Sorpresa: meglio del previsto → forte segnale':pe>.2?'Meglio del previsto → segnale ancora presente':
+    pe>=-.2&&Rs.rew?'Come previsto → nessuna sorpresa: il segnale è sulla luce':pe>=-.2?'Nessuna ricompensa, ma non era attesa':'Peggio del previsto → il segnale cala'}
+  if(tt>=D){Rs.run=false;Rs.V+=.35*((Rs.rew?1:0)-Rs.V);star.visible=false}
+  draw()};
+ explain(e,'5 · DOPAMINA E ASPETTATIVE','Il cervello impara dalle previsioni',[
+  'La dopamina non misura solo il piacere: segnala che cosa è importante e merita attenzione.',
+  'Premi “Prova” più volte: il segnale si sposta dalla ricompensa alla luce che la annuncia. Poi prova “Senza ricompensa”.',
+  {t:'È l’errore di previsione della ricompensa.',c:C.orange,b:1}]);
+}
+
+/* ---------- SCENA 6: il sistema della ricompensa ---------- */
+function buildReward(){const i=6-1,e=scenes[i],g=hitGroup(e,i);
+ const brain=sphere(1,mat('#B58BD6',{transparent:true,opacity:.22,emissive:'#24113a',depthWrite:false,roughness:.6}),[0,2.35,-5]);brain.scale.set(2.5,1.55,1.0);brain.raycast=()=>{};g.add(brain);
+ const cereb=sphere(1,mat('#9C7CC8',{transparent:true,opacity:.22,depthWrite:false}),[1.9,1.35,-5.05]);cereb.scale.set(.75,.5,.7);cereb.raycast=()=>{};g.add(cereb);
+ const stem=new T.Mesh(new T.CylinderGeometry(.22,.16,1.1,16),mat('#9C7CC8',{transparent:true,opacity:.3,depthWrite:false}));stem.position.set(1.05,.95,-5);stem.rotation.z=.35;stem.raycast=()=>{};g.add(stem);
+ const N={prefrontale:[-1.75,2.85,-4.6],accumbens:[-.55,1.85,-4.55],vta:[.55,1.35,-4.6]},col={prefrontale:C.blue,accumbens:C.orange,vta:C.coral};
+ const nodes={};for(const k in N){const s=sphere(.24,mat(col[k],{emissive:col[k],emissiveIntensity:.35}),N[k]);s.userData.k=k;g.add(s);nodes[k]=s;
+  const h=sphere(.45,glow(col[k],.18),N[k]);h.raycast=()=>{};g.add(h)}
+ add(hl,'DOPAMINA',nodes.vta);add(hl,'CORTECCIA',nodes.prefrontale);
+ const V=a=>new T.Vector3(...a),routes=[
+  {c:new T.CatmullRomCurve3([V(N.vta),V([0,1.45,-4.5]),V(N.accumbens)]),col:'#FFB089'},
+  {c:new T.CatmullRomCurve3([V(N.vta),V([.2,2.6,-4.7]),V([-1,3.1,-4.7]),V(N.prefrontale)]),col:'#FFB089'},
+  {c:new T.CatmullRomCurve3([V(N.prefrontale),V([-1.35,2.2,-4.5]),V(N.accumbens)]),col:'#9FC3EC'}];
+ const dots=[];routes.forEach((r,n)=>{const tb=new T.Mesh(new T.TubeGeometry(r.c,48,.03,8),glow(r.col,.55));tb.raycast=()=>{};g.add(tb);
+  for(let d=0;d<3;d++){const s=sphere(.07,new T.MeshBasicMaterial({color:r.col}),[0,0,0]);s.raycast=()=>{};g.add(s);dots.push({s,r,o:d/3+n*.17})}});
+ label(e,'corteccia prefrontale',[-2.2,3.45,-3.7],2.4,'prefrontale');label(e,'nucleus accumbens',[-1.15,1.35,-3.6],2.2,'accumbens');label(e,'area tegmentale ventrale',[1.05,.9,-3.6],2.6,'vta');
+ // bilancia: spinta verso la ricompensa e capacità di regolazione
+ const bp=polar(58,3.2,1.6),bal=new T.Group();bal.position.set(...bp);bal.rotation.y=Math.atan2(-bp[0],-bp[2]);g.add(bal);
+ const mB=mat('#C9D6E8',{metalness:.4,roughness:.3});const post=new T.Mesh(new T.CylinderGeometry(.04,.08,1,12),mB);post.position.y=-.1;post.userData.k='equilibrio';bal.add(post);
+ const beam=new T.Group();beam.position.y=.42;bal.add(beam);const bar=new T.Mesh(new T.BoxGeometry(1.6,.05,.05),mB);bar.userData.k='equilibrio';beam.add(bar);
+ const pans=[[-.75,C.orange],[.75,C.blue]].map(([x,c])=>{const p=new T.Mesh(new T.CylinderGeometry(.24,.18,.07,24),mat(c,{emissive:c,emissiveIntensity:.3}));p.position.set(x,-.38,0);p.userData.k='equilibrio';beam.add(p);
+  const str=new T.Mesh(new T.CylinderGeometry(.008,.008,.38,6),mB);str.position.set(x,-.19,0);beam.add(str);return p});
+ makePanel(e,{pos:polar(51,3.05,1.2),w:.9,h:.32,res:600,click:ev=>showInfo('equilibrio',ev.detail.intersection.point),content:{title:'spinta verso la ricompensa',ts:54,align:'center',top:30,tc:C.orange}});
+ makePanel(e,{pos:polar(65,3.05,1.2),w:.9,h:.32,res:600,click:ev=>showInfo('equilibrio',ev.detail.intersection.point),content:{title:'regolazione e controllo',ts:54,align:'center',top:30,tc:'#9FC3EC'}});
+ anim.reward=t=>{for(const d of dots)d.s.position.copy(d.r.c.getPointAt(CL((t/2600+d.o)%1)));const a=Math.sin(t/1700)*.09;beam.rotation.z=a;pans.forEach(p=>p.rotation.z=-a)};
+ explain(e,'6 · IL SISTEMA DELLA RICOMPENSA','Spinta e regolazione',[
+  'Area tegmentale ventrale, nucleus accumbens e corteccia prefrontale aiutano a riconoscere il valore delle esperienze.',
+  'La corteccia prefrontale aiuta a pianificare e a fermarsi: continua a maturare in adolescenza.',
+  {t:'La sfida non è eliminare il desiderio, ma imparare a orientarlo.',c:C.orange,b:1}]);
+}
+
+/* ---------- SCENA 7: quando la ricompensa diventa dipendenza ---------- */
+function buildAddiction(){const i=7-1,e=scenes[i],g=hitGroup(e,i);
+ const Z=-3.9,Y=1.25,mem=new T.Mesh(new T.BoxGeometry(3.2,.3,1.1),mat(C.pale));mem.position.set(-.2,Y,Z);mem.userData.k='adattamento';g.add(mem);
+ const rec=[],mR=mat('#2A6F97',{transparent:true,opacity:1});
+ for(let n=0;n<10;n++){const x=-1.55+n*.3,c=new T.Mesh(new T.CylinderGeometry(.1,.08,.2,14),mR.clone());c.position.set(-1.55+n*.3,Y+.24,Z);c.userData.k='adattamento';g.add(c);rec.push({c,on:true,fade:1})}
+ const src=new T.Mesh(new T.SphereGeometry(.35,24,12,0,Math.PI*2,0,Math.PI/2),mat(C.blue,{transparent:true,opacity:.5,depthWrite:false}));src.position.set(-.2,2.75,Z);src.rotation.x=Math.PI;src.raycast=()=>{};g.add(src);
+ const mMol=mat(C.coral,{emissive:'#5a1a0a'}),mols=[];
+ const meter=canvasPlane(e,[1.95,1.75,-3.75],.9,1.35,500);
+ const A={resp:1,show:1,busy:false,t0:0,adapt:false,msg:''};
+ function drawMeter(){const x=meter.ctx,W=meter.cv.width,H=meter.cv.height;x.clearRect(0,0,W,H);x.fillStyle=C.panel;rr(x,0,0,W,H,36);x.fill();
+  x.fillStyle=C.light;x.textAlign='center';x.textBaseline='top';x.font='700 44px "Space Grotesk", Inter, sans-serif';x.fillText('Risposta',W/2,30);
+  x.font='400 28px Inter, sans-serif';x.fillStyle=C.muted;x.fillText('allo stesso stimolo',W/2,84);
+  const by0=H-110,by1=150;x.fillStyle='#1E2F52';x.fillRect(W/2-60,by1,120,by0-by1);x.fillStyle=A.show>.6?C.orange:C.coral;x.fillRect(W/2-60,by0-(by0-by1)*A.show,120,(by0-by1)*A.show);
+  x.fillStyle=C.light;x.font='700 48px Inter, sans-serif';x.fillText(Math.round(A.show*100)+'%',W/2,by0+22);meter.tex.needsUpdate=true}
+ const status=makePanel(e,{pos:[-.2,3.08,-4.2],w:3.2,h:.36,res:1300,content:{}});
+ const setStatus=t=>status.draw({title:t,ts:48,align:'center',top:40,tc:C.light});
+ function stim(adapt){if(A.busy)return;A.busy=true;A.adapt=adapt;A.t0=performance.now();
+  rec.forEach((r,n)=>{const m=sphere(.065,mMol,[r.c.position.x+((n*7)%3-1)*.05,2.6,Z]);m.raycast=()=>{};g.add(m);mols.push({m,r,d:n*.05})});
+  setStatus(adapt?'Esposizione ripetuta: il sistema si adatta…':'Stesso stimolo: 10 molecole')}
+ btn(e,'Stimolo',[-1.33,.72,-3.25],.9,()=>stim(false));
+ btn(e,'Esposizione ripetuta',[.12,.72,-3.25],1.7,()=>stim(true),C.orange);
+ btn(e,'Ricomincia',[1.57,.72,-3.25],.95,()=>{if(A.busy)return;rec.forEach(r=>{r.on=true});A.resp=1;A.show=1;drawMeter();setStatus('Tutti i recettori sono di nuovo presenti')});
+ drawMeter();setStatus('Premi “Stimolo”, poi “Esposizione ripetuta” più volte');
+ anim.addiction=t=>{const now=performance.now();for(const r of rec){r.fade+=((r.on?1:0)-r.fade)*.06;r.c.material.opacity=.12+.88*r.fade;r.c.scale.setScalar(.6+.4*r.fade)}
+  if(!A.busy)return;const k=(now-A.t0)/1600;
+  for(const q of mols){const kk=Math.min(1,Math.max(0,k-q.d));q.m.position.y=2.6-(2.6-(Y+.38))*kk*kk;if(!q.r.on&&kk>=1)q.m.visible=false}
+  if(k>1.6){const active=rec.filter(r=>r.on).length;A.show=active/10;drawMeter();
+   if(A.adapt){const on=rec.filter(r=>r.on);if(on.length>3){on[Math.floor(on.length/2)].on=false}}
+   const after=rec.filter(r=>r.on).length;
+   setStatus(A.adapt?'Recettori disponibili: '+after+' su 10 · lo stesso stimolo produrrà meno effetto':'Risposta: '+active+' recettori su 10 attivati');
+   mols.forEach(q=>g.remove(q.m));mols.length=0;A.busy=false}};
+ // le cinque caratteristiche, in alto ad arco
+ const F=[['tolleranza','Tolleranza'],['craving','Craving'],['controllo','Perdita di controllo'],['astinenza','Astinenza'],['persistenza','Persistenza nonostante i danni']];
+ F.forEach(([k,t],n)=>makePanel(e,{pos:polar(-36+n*18,4.7,3.6),w:1.4,h:.42,res:700,click:ev=>showInfo(k,ev.detail.intersection.point),
+  content:{bg:C.panel,border:C.coral,title:t,ts:t.length>20?34:50,align:'center',valign:'middle',pad:24,tc:C.light,radius:60}}));
+ makePanel(e,{pos:polar(60,3.1,1.75),w:1.9,h:1.45,res:900,click:ev=>showInfo('schermi',ev.detail.intersection.point),content:{bg:C.panel,border:C.blue,eyebrow:'E GLI SCHERMI?',ec:'#9FC3EC',title:'Ricompense imprevedibili',ts:58,
+  lines:['Videogiochi, social e scommesse offrono novità continue.','Usare molto il telefono non significa avere una dipendenza.',{t:'Clicca per saperne di più',c:'#9FC3EC'}],ls:36}});
+ explain(e,'7 · QUANDO DIVENTA DIPENDENZA','Non è solo forza di volontà',[
+  'Con l’esposizione ripetuta il cervello si adatta. Qui lo mostriamo in modo molto semplificato: meno recettori, risposta più debole.',
+  'In alto le cinque caratteristiche delle dipendenze: cliccale.',
+  {t:'La dipendenza è una condizione di salute: si può chiedere aiuto.',c:C.orange,b:1}]);
+}
+
+/* ---------- SCENA 8: proteggere il proprio equilibrio ---------- */
+const ICON={
+ sonno:(x,c,y,s,col)=>{x.fillStyle=col;x.beginPath();x.arc(c,y+s/2,s/2,0,Math.PI*2);x.fill();x.fillStyle=C.panel;x.beginPath();x.arc(c+s*.22,y+s*.38,s*.42,0,Math.PI*2);x.fill()},
+ movimento:(x,c,y,s,col)=>{x.strokeStyle=col;x.lineWidth=s*.1;x.lineCap='round';x.beginPath();x.arc(c+s*.12,y+s*.12,s*.11,0,Math.PI*2);x.stroke();
+  x.beginPath();x.moveTo(c+s*.05,y+s*.3);x.lineTo(c-s*.08,y+s*.62);x.lineTo(c-s*.32,y+s*.92);x.moveTo(c-s*.08,y+s*.62);x.lineTo(c+s*.22,y+s*.95);
+  x.moveTo(c-s*.3,y+s*.4);x.lineTo(c+s*.05,y+s*.3);x.lineTo(c+s*.32,y+s*.48);x.stroke()},
+ relazioni:(x,c,y,s,col)=>{x.strokeStyle=col;x.lineWidth=s*.09;x.beginPath();x.arc(c-s*.18,y+s*.5,s*.3,0,Math.PI*2);x.stroke();x.beginPath();x.arc(c+s*.18,y+s*.5,s*.3,0,Math.PI*2);x.stroke()},
+ digitale:(x,c,y,s,col)=>{x.strokeStyle=col;x.lineWidth=s*.08;rr(x,c-s*.26,y,s*.52,s,s*.08);x.stroke();x.beginPath();x.moveTo(c-s*.4,y+s*.9);x.lineTo(c+s*.4,y+s*.1);x.stroke()},
+ concentrazione:(x,c,y,s,col)=>{x.fillStyle=col;x.beginPath();x.moveTo(c-s*.32,y);x.lineTo(c+s*.32,y);x.lineTo(c,y+s/2);x.closePath();x.fill();x.globalAlpha=.55;x.beginPath();x.moveTo(c,y+s/2);x.lineTo(c+s*.32,y+s);x.lineTo(c-s*.32,y+s);x.closePath();x.fill();x.globalAlpha=1},
+ aiuto:(x,c,y,s,col)=>{x.fillStyle=col;rr(x,c-s*.45,y+s*.05,s*.9,s*.62,s*.16);x.fill();x.beginPath();x.moveTo(c-s*.2,y+s*.6);x.lineTo(c-s*.3,y+s*.95);x.lineTo(c+s*.08,y+s*.64);x.closePath();x.fill()}};
+function buildBalance(){const i=8-1,e=scenes[i];
+ const H=[['sonno','Sonno','8–10 ore per gli adolescenti',C.blue],['movimento','Movimento','attività fisica regolare',C.orange],['relazioni','Relazioni','incontri reali e confronto','#9C8CF0'],
+  ['digitale','Stimoli digitali','usare la tecnologia con intenzione',C.coral],['concentrazione','Attesa e concentrazione','tollerare la noia, finire ciò che si inizia','#F2C14E'],['aiuto','Chiedere aiuto','responsabilità, non debolezza','#7FD1B9']];
+ H.forEach(([k,t,s,col],n)=>{const p=makePanel(e,{pos:polar(-95+n*38,3.6,1.55),w:1.35,h:1.35,res:700,click:ev=>showInfo(k,ev.detail.intersection.point),
+  content:{bg:C.panel,border:col,icon:k,ic:col,title:t,ts:t.length>16?50:62,align:'center',top:250,lines:[s],ls:38,pad:44}});add(hl,'HAB_'+k,p.el.object3D)});
+ makePanel(e,{pos:polar(0,4.3,3.25),w:3.8,h:1.5,res:1000,content:{bg:'rgba(14,26,51,0.8)',eyebrow:'TRE DOMANDE DA PORTARE CON SÉ',es:36,align:'center',title:'',lines:[
+  {t:'Desiderio: quali attività scelgo davvero, e quali ripeto in automatico?',c:C.light},{t:'Equilibrio: quali abitudini mi fanno stare bene, e quali mi tolgono tempo e libertà?',c:C.light},
+  {t:'Scelta: come uso la tecnologia senza lasciare che decida lei per me?',c:C.light}],ls:34,gap:14,top:40,pad:40}});
+ anim.balance=()=>{};
 }
 
 /* ---------- interfaccia in VR ---------- */
@@ -328,7 +566,7 @@ function say(tok){if(tok!==S.tok)return;const lines=SCRIPT[S.scene];
  const id='s'+(S.scene+1)+'-'+String(S.idx+1).padStart(2,'0');
  loadClip(id).then(buf=>{if(tok!==S.tok)return;if(buf)playClip(buf,L.who,done);else speak(L,done)})}
 function showVoices(){const el=document.getElementById('voiceInfo');if(el)el.textContent='Narrazione con voci registrate: alza il volume del visore.'}
-function go(i){S.info=false;S.resume=null;stopVoice();hidePopup();S.scene=(i+3)%3;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('')}
+function go(i){S.info=false;S.resume=null;stopVoice();hidePopup();S.scene=(i+NS)%NS;scenes.forEach((s,j)=>s.object3D.visible=j===S.scene);refreshClick();setSub('')}
 
 /* ---------- avvio ---------- */
 const sceneEl=document.querySelector('a-scene');
@@ -338,9 +576,11 @@ function build(){
  stars.setAttribute('position',new T.BufferAttribute(pos,3));
  world.object3D.add(new T.Points(stars,new T.PointsMaterial({color:'#9FB8D8',size:.07})));
  const grid=new T.PolarGridHelper(12,16,8,64,'#2B4470','#1C2E52');world.object3D.add(grid);
- BUILD=0;buildNeuron();BUILD=1;buildSynapse();BUILD=2;buildMessengers();buildUI();[0,1,2].forEach(makePopup);updListen();go(0);
+ BUILD=0;buildNeuron();BUILD=1;buildSynapse();BUILD=2;buildMessengers();BUILD=3;buildPlasticity();BUILD=4;buildRPE();BUILD=5;buildReward();BUILD=6;buildAddiction();BUILD=7;buildBalance();
+ HITS.forEach(h=>h.object3D.traverse(o=>{o.el=h}));
+ buildUI();scenes.forEach((_,n)=>makePopup(n));updListen();go(0);
  AFRAME.registerComponent('labtick',{tick(t){
-  if(S.scene===0)anim.neuron(t);else if(S.scene===1)anim.synapse(t);else anim.messengers(t);
+  const f=anim[['neuron','synapse','messengers','plast','rpe','reward','addiction','balance'][S.scene]];if(f)f(t);
   for(const k in hl){const on=S.speaker===k,f=on?1+.16*(.5+.5*Math.sin(t/170)):1;for(const o of hl[k])o.scale.setScalar(o.scale.x+(f-o.scale.x)*.2)}}});
  sceneEl.setAttribute('labtick','');
  if(document.fonts&&document.fonts.load)Promise.all(['700 64px "Space Grotesk"','400 40px Inter','600 40px Inter'].map(f=>document.fonts.load(f))).then(()=>panels.forEach(p=>p.draw())).catch(()=>{});
