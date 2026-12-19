@@ -45,6 +45,14 @@ aside{display:grid;gap:14px;align-content:start}
 .big small{font:500 15px Inter;color:var(--mute);margin-left:6px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 #fps{font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:20px;cursor:pointer;font-size:15px;user-select:none}
+.chips input{position:absolute;opacity:0;width:1px;height:1px}
+.chips i{width:12px;height:12px;border-radius:50%;background:var(--c);border:1px solid #0006}
+.chips label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips label:has(input:focus-visible){outline:3px solid var(--red);outline-offset:2px}
+.chk{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
 </style>
 <header>
   <h1>Body tracking live</h1>
@@ -72,18 +80,23 @@ aside{display:grid;gap:14px;align-content:start}
   </div>
   <aside>
     <div class="box">
-      <h2>Traiettoria</h2>
-      <div class="row">
-        <select id="joint" aria-label="Punto da seguire"></select>
-        <button id="clr">Cancella scia</button>
+      <h2>Punti da seguire</h2>
+      <div class="chips" id="joints"></div>
+      <div class="row" style="margin-top:10px">
+        <button id="none">Nessun punto</button>
+        <label class="chk"><input type="checkbox" id="trails" checked> Mostra scie</label>
       </div>
-      <p class="note">Il punto scelto lascia una scia rossa (ultimi 10 secondi).</p>
+      <p class="note">Tocca i punti da seguire, anche più di uno: ognuno ha il suo colore e lascia una scia degli ultimi 10 secondi.</p>
     </div>
     <div class="box">
       <h2>Dati raccolti</h2>
       <div class="big" id="n">0<small>campioni</small></div>
-      <div class="row" style="margin-top:12px"><button id="copy" disabled>Copia CSV</button></div>
-      <p class="note" id="cmsg">Colonne: t (s), x, y del punto scelto, in frazioni del fotogramma (y verso il basso). Per avere metri serve un oggetto di lunghezza nota nell'inquadratura.</p>
+      <div class="row" style="margin-top:12px">
+        <button id="save" class="main" disabled>Salva CSV</button>
+        <button id="copy" disabled>Copia CSV</button>
+        <button id="clr">Azzera dati</button>
+      </div>
+      <p class="note" id="cmsg">I dati restano solo in questa pagina finché non li salvi. Colonne: t (s), poi x e y di ogni punto seguito, in frazioni del fotogramma (y verso il basso); cella vuota quando il punto non è visibile. Per avere metri serve un oggetto di lunghezza nota nell'inquadratura.</p>
     </div>
   </aside>
 </main>
@@ -96,9 +109,13 @@ const $ = id => document.getElementById(id);
 const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), st = $('st');
 const NAMES = {0:'Naso',11:'Spalla sinistra',12:'Spalla destra',13:'Gomito sinistro',14:'Gomito destro',15:'Polso sinistro',16:'Polso destro',23:'Anca sinistra',24:'Anca destra',25:'Ginocchio sinistro',26:'Ginocchio destro',27:'Caviglia sinistra',28:'Caviglia destra',31:'Punta piede sinistro',32:'Punta piede destro',100:'Centro delle anche'};
 const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32],[27,29],[28,30],[29,31],[30,32],[0,11],[0,12]];
-$('joint').innerHTML = Object.entries(NAMES).map(([k,v]) => `<option value="${k}"${k==='100'?' selected':''}>${v}</option>`).join('');
+const COLORS = ['#e8251a','#ffb000','#00c2ff','#7cfc00','#ff4fd8','#ffffff','#8a5cff','#00e0a0','#ff7a00','#4d7cff','#c0ff3e','#c08040','#38f0ff','#ffd84d','#b47bff','#ff9e9e'];
+const IDS = Object.keys(NAMES), COL = Object.fromEntries(['100', ...IDS.filter(k => k !== '100')].map((k,i) => [k, COLORS[i % COLORS.length]]));
+$('joints').innerHTML = IDS.map(k => `<label style="--c:${COL[k]}"><input type="checkbox" value="${k}"${k==='100'?' checked':''}><i></i>${NAMES[k]}</label>`).join('');
+const chosen = () => [...document.querySelectorAll('#joints input:checked')].map(e => e.value);
+const slug = k => NAMES[k].toLowerCase().replace(/\s+/g,'_');
 
-let ready = false, busy = false, data = [], all = [], last = null, stream = null, facing = 'environment', t0 = 0, curT = 0, frames = 0, fpsT = 0;
+let ready = false, busy = false, trails = {}, all = [], last = null, stream = null, facing = 'environment', t0 = 0, curT = 0, frames = 0, fpsT = 0;
 
 const pose = new Pose({ locateFile: f => MP + f });
 pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
@@ -247,10 +264,11 @@ function drawBones(P, D){
 function draw(){
   ctx.clearRect(0,0,cv.width,cv.height);
   const b = box(), d = devicePixelRatio || 1, P = p => [b.x + p.x*b.w, b.y + p.y*b.h];
-  // scia
-  if (data.length > 1){
-    ctx.strokeStyle = '#e8251a'; ctx.lineWidth = 3*d; ctx.lineJoin = 'round'; ctx.beginPath();
-    data.forEach((s,i) => { const [x,y] = P(s); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+  // scie dei punti seguiti
+  if ($('trails').checked) for (const k of chosen()){
+    const tr = trails[k]; if (!tr || tr.length < 2) continue;
+    ctx.strokeStyle = COL[k]; ctx.lineWidth = 3*d; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+    tr.forEach((s,i) => { const [x,y] = P(s); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
     ctx.stroke();
   }
   if (!last) return;
@@ -265,19 +283,31 @@ function draw(){
   ctx.fillStyle = '#00d0ff';
   last.forEach((p,i) => { if (i>0 && i<11) return; if (p.visibility < .4) return; const [x,y] = P(p); ctx.beginPath(); ctx.arc(x,y,5*d,0,7); ctx.fill(); });
   } else drawBones(P, d);
-  const j = point(last, +$('joint').value), [x,y] = P(j);
-  ctx.fillStyle = '#e8251a'; ctx.beginPath(); ctx.arc(x,y,9*d,0,7); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2*d; ctx.stroke();
+  for (const k of chosen()){
+    const j = point(last, +k); if (j.visibility < .4) continue;
+    const [x,y] = P(j);
+    ctx.fillStyle = COL[k]; ctx.beginPath(); ctx.arc(x,y,9*d,0,7); ctx.fill();
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2*d; ctx.stroke();
+  }
 }
 
 function onResults(r){
   last = r.poseLandmarks || null;
   if (last){
-    const j = point(last, +$('joint').value);
-    if (j.visibility > .5){ const s = { t: curT, x: j.x, y: j.y }; data.push(s); all.push(s); }
-    while (data.length && curT - data[0].t > 10) data.shift();
+    const ks = chosen();
+    if (ks.length){
+      const row = { t: curT, p: {} };
+      for (const k of ks){
+        const j = point(last, +k);
+        if (j.visibility <= .5) continue;
+        row.p[k] = [j.x, j.y];
+        (trails[k] = trails[k] || []).push({ t: curT, x: j.x, y: j.y });
+      }
+      if (Object.keys(row.p).length) all.push(row);
+    }
+    for (const k in trails){ const tr = trails[k]; while (tr.length && curT - tr[0].t > 10) tr.shift(); }
     $('n').firstChild.nodeValue = all.length;
-    $('copy').disabled = !all.length;
+    $('copy').disabled = $('save').disabled = !all.length;
   }
   draw();
 }
@@ -310,7 +340,7 @@ async function startCam(){
   $('stage').classList.toggle('mirror', facing === 'user');
   $('empty').style.display = 'none';
   $('stop').disabled = false; $('flip').disabled = false; $('stop').textContent = 'Ferma';
-  t0 = performance.now(); data = []; all = [];
+  t0 = performance.now(); trails = {}; all = [];
   fit(); st.textContent = 'In diretta'; loop();
 }
 function stopCam(){
@@ -324,13 +354,28 @@ $('stop').addEventListener('click', () => {
 });
 $('flip').addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); });
 $('style').addEventListener('change', draw);
-const reset = () => { data = []; all = []; t0 = performance.now(); $('n').firstChild.nodeValue = 0; $('copy').disabled = true; draw(); };
-$('joint').addEventListener('change', reset);
+const reset = () => { trails = {}; all = []; t0 = performance.now(); $('n').firstChild.nodeValue = 0; $('copy').disabled = $('save').disabled = true; draw(); };
+$('joints').addEventListener('change', e => { if (!e.target.checked) delete trails[e.target.value]; draw(); });
+$('none').addEventListener('click', () => { document.querySelectorAll('#joints input').forEach(e => e.checked = false); trails = {}; draw(); });
+$('trails').addEventListener('change', draw);
 $('clr').addEventListener('click', reset);
+function csv(){
+  const ks = IDS.filter(k => all.some(r => k in r.p));
+  const num = v => v.toFixed(4).replace('.', ',');
+  const head = ['t_s', ...ks.flatMap(k => [slug(k)+'_x', slug(k)+'_y'])].join(';');
+  return head + '\n' + all.map(r => [r.t.toFixed(3).replace('.', ','), ...ks.flatMap(k => r.p[k] ? r.p[k].map(num) : ['',''])].join(';')).join('\n');
+}
 $('copy').addEventListener('click', async () => {
-  const csv = 't_s;x;y\n' + all.map(s => [s.t.toFixed(3), s.x.toFixed(4), s.y.toFixed(4)].join(';').replace(/\./g, ',')).join('\n');
-  try { await navigator.clipboard.writeText(csv); $('cmsg').textContent = 'Copiato: ' + all.length + ' righe, separate da punto e virgola.'; }
-  catch { $('cmsg').textContent = 'Copia non riuscita in questo browser.'; }
+  try { await navigator.clipboard.writeText(csv()); $('cmsg').textContent = 'Copiato: ' + all.length + ' righe, separate da punto e virgola.'; }
+  catch { $('cmsg').textContent = 'Copia non riuscita in questo browser: usa Salva CSV.'; }
+});
+$('save').addEventListener('click', () => {
+  const d = new Date(), z = n => String(n).padStart(2,'0');
+  const name = `body-tracking-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.csv`;
+  const url = URL.createObjectURL(new Blob(['\ufeff' + csv()], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  $('cmsg').textContent = 'Salvato il file ' + name + ' (' + all.length + ' righe) nei download del telefono.';
 });
 }
 </script>
