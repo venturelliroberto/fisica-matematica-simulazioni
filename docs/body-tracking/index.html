@@ -77,6 +77,20 @@ aside{display:grid;gap:14px;align-content:start}
       </select>
       <span class="note" id="fps"></span>
     </div>
+    <div class="box" id="xrbox" style="margin-top:14px">
+      <h2>Visore (Meta Quest 3 / 3S)</h2>
+      <p class="note" id="xrmsg" style="margin:0 0 10px">Apri questa pagina nel browser del Quest, avvia la fotocamera e poi entra in realtà aumentata.</p>
+      <div class="row">
+        <select id="xrmode" aria-label="Dove mettere lo scheletro">
+          <option value="over" selected>Sopra la persona (posizione stimata)</option>
+          <option value="side">Accanto alla persona (1 m a destra)</option>
+          <option value="front">Davanti a me (2 m)</option>
+        </select>
+        <label class="chk">Campo visivo <input type="range" id="fov" min="50" max="110" step="1" value="80" style="width:120px"> <output id="fovv">80°</output></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button id="xr" class="main" disabled>Entra in AR</button></div>
+      <p class="note">Le scie dei punti scelti diventano scie 3D di puntini colorati nella stanza. Se lo scheletro risulta più vicino o più lontano della persona, esci e cambia il campo visivo: valori più alti lo avvicinano. Per uscire premi il pulsante Meta sul controller.</p>
+    </div>
   </div>
   <aside>
     <div class="box">
@@ -102,6 +116,7 @@ aside{display:grid;gap:14px;align-content:start}
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>
 {
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
@@ -293,6 +308,7 @@ function draw(){
 
 function onResults(r){
   last = r.poseLandmarks || null;
+  if (xr && r.poseWorldLandmarks && last) xrTargets(last, r.poseWorldLandmarks);
   if (last){
     const ks = chosen();
     if (ks.length){
@@ -313,7 +329,7 @@ function onResults(r){
 }
 
 async function loop(){
-  if (!stream) return;
+  if (!stream || xr) return;
   if (ready && !busy && vid.readyState >= 2){
     busy = true;
     curT = (performance.now() - t0) / 1000;
@@ -353,6 +369,181 @@ $('stop').addEventListener('click', () => {
   else startCam();
 });
 $('flip').addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); });
+// ---------- modalità visore AR (WebXR immersive-ar + fotocamera passthrough) ----------
+let xr = null;
+$('fov').addEventListener('input', () => { $('fovv').textContent = $('fov').value + '°'; });
+let xrSup = false;
+const xrCheck = () => xrSup ? Promise.resolve(true) : (navigator.xr && navigator.xr.isSessionSupported ? navigator.xr.isSessionSupported('immersive-ar').then(v => xrSup = !!v).catch(() => false) : Promise.resolve(false));
+function xrButton(){
+  if (xr) return;
+  xrCheck().then(ok => {
+    $('xr').disabled = !(ok && stream && ready && window.THREE);
+    if (!ok) $('xrmsg').textContent = 'Questo dispositivo o browser non supporta la realtà aumentata con passthrough. Serve il browser di un Meta Quest 3 o 3S.';
+    else if (!stream) $('xrmsg').textContent = 'Avvia prima la fotocamera, poi entra in AR.';
+    else $('xrmsg').textContent = 'Pronto: inquadra la persona e premi Entra in AR.';
+  });
+}
+xrButton(); setInterval(xrButton, 1500);
+
+function buildScene(){
+  const T = THREE, scene = new T.Scene();
+  scene.add(new T.HemisphereLight(0xffffff, 0x445566, 1.1));
+  const dl = new T.DirectionalLight(0xffffff, 0.8); dl.position.set(1, 2, 1); scene.add(dl);
+  const mat = new T.MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.65, metalness: 0 });
+  const dark = new T.MeshStandardMaterial({ color: 0x2a241b, roughness: 0.9 });
+  // profilo di un osso lungo: epifisi larghe, diafisi sottile (asse Y da 0 a 1)
+  const prof = [[0,0],[.75,.01],[1,.05],[.85,.11],[.5,.19],[.4,.5],[.5,.81],[.85,.89],[1,.95],[.75,.99],[0,1]].map(([r,y]) => new T.Vector2(r, y));
+  const boneG = new T.LatheGeometry(prof, 14);
+  const ball = new T.SphereGeometry(1, 14, 10);
+  const ring = new T.TorusGeometry(1, 0.06, 6, 28);
+  const pelvG = new T.TorusGeometry(1, 0.22, 8, 28);
+  const add = (g, m) => { const o = new T.Mesh(g, m || mat); o.visible = false; scene.add(o); return o; };
+  const LONG = [ // [a, b, raggio in metri]
+    [11,13,.035],[13,15,.026],[12,14,.035],[14,16,.026],
+    [23,25,.045],[25,27,.035],[24,26,.045],[26,28,.035],
+    [27,29,.024],[28,30,.024],[29,31,.018],[30,32,.018],
+    [15,19,.011],[15,17,.011],[15,21,.011],[16,20,.011],[16,18,.011],[16,22,.011]
+  ];
+  const sk = {
+    long: LONG.map(([a,b,r]) => ({ a, b, r, m: add(boneG) })),
+    clav: [add(boneG), add(boneG)],
+    vert: Array.from({ length: 16 }, () => add(ball)),
+    ribs: Array.from({ length: 9 }, () => add(ring)),
+    pelvis: add(pelvG),
+    skull: add(ball), jaw: add(ball), eyes: [add(ball, dark), add(ball, dark)],
+    joints: [13,14,25,26].map(i => ({ i, m: add(ball) }))
+  };
+  const trails = {};
+  return { scene, sk, trails, mat };
+}
+
+// porta un punto nel sistema della stanza
+const P3 = [];
+function xrTargets(lm, wl){
+  const T = THREE, snap = xr.snapHead; if (!snap) return;
+  const vw = vid.videoWidth || 4, vh = vid.videoHeight || 3;
+  const th = Math.tan(+$('fov').value * Math.PI / 360), tv = th * vh / vw;
+  const tan = p => [(p.x - .5) * 2 * th, (p.y - .5) * 2 * tv];
+  const mI = (a, b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+  // distanza stimata: lunghezza del busto reale (metri) / lunghezza apparente
+  const sI = mI(tan(lm[11]), tan(lm[12])), hI = mI(tan(lm[23]), tan(lm[24]));
+  const dt = Math.hypot(sI[0]-hI[0], sI[1]-hI[1]);
+  const W = i => new T.Vector3(wl[i].x, -wl[i].y, -wl[i].z);
+  const sW = W(11).add(W(12)).multiplyScalar(.5), hW = W(23).add(W(24)).multiplyScalar(.5);
+  const Lw = sW.distanceTo(hW);
+  let Z = dt > 1e-3 ? Lw / dt : 2.5; Z = Math.min(8, Math.max(.5, Z));
+  const mode = $('xrmode').value;
+  let hip;
+  if (mode === 'front') hip = new T.Vector3(0, -0.2, -2);
+  else {
+    hip = new T.Vector3(hI[0] * Z, -hI[1] * Z, -Z);
+    if (mode === 'side') hip.x += 1;
+  }
+  for (let i = 0; i < 33; i++){
+    const v = W(i).add(hip).applyMatrix4(snap);
+    if (!P3[i]) P3[i] = { cur: v.clone(), tgt: v };
+    else P3[i].tgt = v;
+    P3[i].vis = lm[i].visibility;
+  }
+  // scie 3D dei punti scelti
+  for (const k of chosen()){
+    const j = point(lm, +k); if (j.visibility <= .5) continue;
+    const v = k == 100 ? W(23).add(W(24)).multiplyScalar(.5) : W(+k);
+    v.add(hip).applyMatrix4(snap);
+    (xr.tr[k] = xr.tr[k] || []).push({ t: curT, v });
+  }
+}
+
+function placeBone(m, a, b, r){
+  const T = THREE, d = new T.Vector3().subVectors(b, a), L = d.length();
+  if (L < 1e-3) { m.visible = false; return; }
+  m.position.copy(a);
+  m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0), d.divideScalar(L));
+  m.scale.set(r, L, r); m.visible = true;
+}
+
+function updateSkeleton(){
+  const T = THREE, sk = xr.sk, ok = i => P3[i] && P3[i].vis >= .4, V = i => P3[i].cur;
+  for (const p of P3) if (p) p.cur.lerp(p.tgt, .5);
+  for (const b of sk.long) ok(b.a) && ok(b.b) ? placeBone(b.m, V(b.a), V(b.b), b.r) : (b.m.visible = false);
+  for (const j of sk.joints) { if (ok(j.i)) { j.m.position.copy(V(j.i)); j.m.scale.setScalar(.03); j.m.visible = true; } else j.m.visible = false; }
+  const torso = [11,12,23,24].every(ok);
+  const hideT = () => { for (const o of [...sk.vert, ...sk.ribs, ...sk.clav, sk.pelvis]) o.visible = false; };
+  if (torso){
+    const N = V(11).clone().add(V(12)).multiplyScalar(.5), H = V(23).clone().add(V(24)).multiplyScalar(.5);
+    const up = N.clone().sub(H), tl = up.length(); up.divideScalar(tl);
+    const right = V(12).clone().sub(V(11)); const hw = right.length() / 2;
+    right.addScaledVector(up, -right.dot(up)).normalize();
+    const fwd = new T.Vector3().crossVectors(up, right);
+    const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right, fwd, up));
+    sk.vert.forEach((o, i) => { o.position.copy(H).addScaledVector(up, tl * (1.05 - i * 0.07)); o.quaternion.copy(q); o.scale.set(.022, .016, .022); o.visible = true; });
+    sk.ribs.forEach((o, i) => {
+      const t = 0.1 + i * 0.06, w = hw * (0.55 + 0.32 * Math.sin(Math.PI * (i + 1.5) / 10));
+      o.position.copy(N).addScaledVector(up, -tl * t).addScaledVector(fwd, -0.02);
+      o.quaternion.copy(q); o.scale.set(w, w * 0.62, w); o.visible = true;
+    });
+    const hh = V(23).distanceTo(V(24)) / 2;
+    sk.pelvis.position.copy(H).addScaledVector(up, tl * 0.08); sk.pelvis.quaternion.copy(q); sk.pelvis.scale.set(hh * 1.3, hh * 0.8, hh * 0.9); sk.pelvis.visible = true;
+    const nk = N.clone().addScaledVector(up, 0.03);
+    placeBone(sk.clav[0], nk, V(11), .015); placeBone(sk.clav[1], nk, V(12), .015);
+  } else hideT();
+  if (ok(0) && ok(7) && ok(8)){
+    const E = V(7).clone().add(V(8)).multiplyScalar(.5), ew = V(7).distanceTo(V(8));
+    const r = V(8).clone().sub(V(7)).normalize();
+    const up = torso ? V(11).clone().add(V(12)).multiplyScalar(.5).sub(V(23).clone().add(V(24)).multiplyScalar(.5)).normalize() : new T.Vector3(0,1,0);
+    const f = new T.Vector3().crossVectors(up, r).normalize(); up.crossVectors(r, f);
+    const q = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(r, up, f));
+    sk.skull.position.copy(E).addScaledVector(up, ew * 0.25); sk.skull.quaternion.copy(q); sk.skull.scale.set(ew * .6, ew * .68, ew * .7); sk.skull.visible = true;
+    sk.jaw.position.copy(E).addScaledVector(up, -ew * 0.35).addScaledVector(f, ew * 0.2); sk.jaw.quaternion.copy(q); sk.jaw.scale.set(ew * .38, ew * .25, ew * .4); sk.jaw.visible = true;
+    [2,5].forEach((i, n) => { const e = sk.eyes[n]; if (ok(i)) { e.position.copy(V(i)).addScaledVector(f, ew * 0.08); e.scale.setScalar(ew * .1); e.visible = true; } else e.visible = false; });
+  } else for (const o of [sk.skull, sk.jaw, ...sk.eyes]) o.visible = false;
+  // scie
+  const show = $('trails').checked, keep = new Set(chosen());
+  for (const k in xr.tr){
+    const tr = xr.tr[k]; while (tr.length && curT - tr[0].t > 10) tr.shift();
+    let line = xr.lines[k];
+    if (!keep.has(k) || !show || tr.length < 2){ if (line) line.visible = false; if (!keep.has(k)) delete xr.tr[k]; continue; }
+    if (!line){
+      line = xr.lines[k] = new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: COL[k], size: 0.03, sizeAttenuation: true }));
+      line.frustumCulled = false; xr.scene.add(line);
+    }
+    line.geometry.setFromPoints(tr.map(s => s.v)); line.visible = true;
+  }
+}
+
+async function enterAR(){
+  if (xr) return;
+  const T = THREE;
+  let session;
+  try { session = await navigator.xr.requestSession('immersive-ar', { optionalFeatures: ['local-floor'] }); }
+  catch (e) { $('xrmsg').textContent = 'Non è stato possibile entrare in AR: ' + e.message; return; }
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.xr.enabled = true;
+  renderer.xr.setReferenceSpaceType('local');
+  const cam = new T.PerspectiveCamera(70, 1, 0.05, 50);
+  const built = buildScene();
+  xr = { renderer, cam, scene: built.scene, sk: built.sk, tr: {}, lines: {}, snapHead: null };
+  P3.length = 0;
+  await renderer.xr.setSession(session);
+  session.addEventListener('end', () => {
+    renderer.setAnimationLoop(null); renderer.dispose(); xr = null; P3.length = 0;
+    st.textContent = stream ? 'In diretta' : 'Fermo'; if (stream) loop();
+  });
+  st.textContent = 'In AR';
+  renderer.setAnimationLoop(() => {
+    if (!xr) return;
+    if (stream && ready && !busy && vid.readyState >= 2){
+      busy = true;
+      xr.snapHead = cam.matrixWorld.clone();
+      curT = (performance.now() - t0) / 1000;
+      pose.send({ image: vid }).catch(e => console.error(e)).finally(() => { busy = false; });
+    }
+    updateSkeleton();
+    renderer.render(xr.scene, cam);
+  });
+}
+$('xr').addEventListener('click', enterAR);
 $('style').addEventListener('change', draw);
 const reset = () => { trails = {}; all = []; t0 = performance.now(); $('n').firstChild.nodeValue = 0; $('copy').disabled = $('save').disabled = true; draw(); };
 $('joints').addEventListener('change', e => { if (!e.target.checked) delete trails[e.target.value]; draw(); });
