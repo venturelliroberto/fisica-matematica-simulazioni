@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Body tracking live</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#e6eaed,#22272b);--ink:light-dark(#0b0d0e,#f2f4f5);--mute:light-dark(#4a5560,#9aa6b0);--red:#e8251a;--line:light-dark(#b9c2ca,#353c42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,select,label.btn{font:500 16px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 16px;cursor:pointer}
+button:focus-visible,select:focus-visible,label.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:20px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,6vw,48px)}
+#st{color:var(--mute);font-size:15px}
+#st b{color:var(--red);font-weight:600}
+</style>
+<style>
+header{max-width:1240px;margin:0 auto;padding:16px 16px 8px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(28px,6vw,44px)}
+#st{color:var(--mute);font-size:15px}
+#st b{color:var(--red);font-weight:600}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 32px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
+#stage{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:3/4;max-height:78vh;display:grid;place-items:center}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#stage.mirror video,#stage.mirror canvas{transform:scaleX(-1)}
+#empty{position:relative;color:#cfd6dc;text-align:center;padding:24px;max-width:28em}
+#empty p{margin:10px 0 18px}
+.main{background:var(--red)!important;border-color:var(--red)!important;color:#fff!important;font-weight:600!important}
+aside{display:grid;gap:14px;align-content:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.box h2{font-size:20px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.big{font:700 40px/1 "Inter Tight",sans-serif}
+.big small{font:500 15px Inter;color:var(--mute);margin-left:6px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#fps{font-variant-numeric:tabular-nums}
+</style>
+<header>
+  <h1>Body tracking live</h1>
+  <div id="st">Caricamento del modello…</div>
+</header>
+<main>
+  <div>
+    <div id="stage">
+      <video id="vid" playsinline muted autoplay></video>
+      <canvas id="cv"></canvas>
+      <div id="empty">
+        <p>Inquadra la persona davanti a te con la fotocamera posteriore. L'elaborazione avviene sul dispositivo: le immagini non vengono inviate né salvate.</p>
+        <button id="start" class="main" disabled>Avvia fotocamera</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="stop" disabled>Ferma</button>
+      <button id="flip" disabled>Cambia fotocamera</button>
+      <select id="style" aria-label="Stile dello scheletro">
+        <option value="ossa" selected>Scheletro: ossa</option>
+        <option value="linee">Scheletro: linee</option>
+      </select>
+      <span class="note" id="fps"></span>
+    </div>
+  </div>
+  <aside>
+    <div class="box">
+      <h2>Traiettoria</h2>
+      <div class="row">
+        <select id="joint" aria-label="Punto da seguire"></select>
+        <button id="clr">Cancella scia</button>
+      </div>
+      <p class="note">Il punto scelto lascia una scia rossa (ultimi 10 secondi).</p>
+    </div>
+    <div class="box">
+      <h2>Dati raccolti</h2>
+      <div class="big" id="n">0<small>campioni</small></div>
+      <div class="row" style="margin-top:12px"><button id="copy" disabled>Copia CSV</button></div>
+      <p class="note" id="cmsg">Colonne: t (s), x, y del punto scelto, in frazioni del fotogramma (y verso il basso). Per avere metri serve un oggetto di lunghezza nota nell'inquadratura.</p>
+    </div>
+  </aside>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/pose.js" crossorigin="anonymous"></script>
+<script>
+{
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5.1675469404/';
+const $ = id => document.getElementById(id);
+const vid = $('vid'), cv = $('cv'), ctx = cv.getContext('2d'), st = $('st');
+const NAMES = {0:'Naso',11:'Spalla sinistra',12:'Spalla destra',13:'Gomito sinistro',14:'Gomito destro',15:'Polso sinistro',16:'Polso destro',23:'Anca sinistra',24:'Anca destra',25:'Ginocchio sinistro',26:'Ginocchio destro',27:'Caviglia sinistra',28:'Caviglia destra',31:'Punta piede sinistro',32:'Punta piede destro',100:'Centro delle anche'};
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32],[27,29],[28,30],[29,31],[30,32],[0,11],[0,12]];
+$('joint').innerHTML = Object.entries(NAMES).map(([k,v]) => `<option value="${k}"${k==='100'?' selected':''}>${v}</option>`).join('');
+
+let ready = false, busy = false, data = [], all = [], last = null, stream = null, facing = 'environment', t0 = 0, curT = 0, frames = 0, fpsT = 0;
+
+const pose = new Pose({ locateFile: f => MP + f });
+pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+pose.onResults(onResults);
+pose.initialize().then(() => { ready = true; $('start').disabled = false; st.textContent = 'Pronto'; })
+  .catch(e => { st.innerHTML = '<b>Errore nel caricare il modello.</b> Serve la connessione a internet.'; console.error(e); });
+
+function point(lm, j){
+  if (j == 100) { const a = lm[23], b = lm[24]; return { x:(a.x+b.x)/2, y:(a.y+b.y)/2, visibility:Math.min(a.visibility,b.visibility) }; }
+  return lm[j];
+}
+function fit(){ const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = r.width*d; cv.height = r.height*d; }
+const ro = new ResizeObserver(() => { fit(); draw(); }); ro.observe(cv);
+function box(){
+  const W = cv.width, H = cv.height, vw = vid.videoWidth || 1, vh = vid.videoHeight || 1;
+  const s = Math.min(W/vw, H/vh), w = vw*s, h = vh*s;
+  return { x:(W-w)/2, y:(H-h)/2, w, h };
+}
+
+// ---------- ossa disegnate ----------
+const OUT = '#3b3326', IVORY = '#efe6cf';
+function boneGrad(k){ const g = ctx.createLinearGradient(0,-k,0,k); g.addColorStop(0,'#b5a682'); g.addColorStop(.45,'#f8f2e1'); g.addColorStop(1,'#a3946e'); return g; }
+// un osso lungo da a a b, largo w (diafisi sottile, epifisi a due condili)
+function bone(a, b, w, D){
+  const dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx,dy);
+  if (L < w*1.2) return;
+  const k = w/2, s = w*0.2, parts = [];
+  const sh = new Path2D();
+  sh.moveTo(k, -s*1.5); sh.bezierCurveTo(L*.35, -s, L*.65, -s, L-k, -s*1.5);
+  sh.lineTo(L-k, s*1.5); sh.bezierCurveTo(L*.65, s, L*.35, s, k, s*1.5); sh.closePath();
+  parts.push(sh);
+  for (const x of [k*1.1, L-k*1.1]) { const e = new Path2D(); e.ellipse(x, 0, k*0.85, k*0.62, 0, 0, 7); parts.push(e); }
+  for (const x of [k*0.85, L-k*0.85]) for (const y of [-k*0.42, k*0.42]) { const c = new Path2D(); c.arc(x, y, k*0.56, 0, 7); parts.push(c); }
+  ctx.save(); ctx.translate(a[0], a[1]); ctx.rotate(Math.atan2(dy, dx));
+  ctx.lineWidth = 2.2*D; ctx.strokeStyle = OUT; for (const p of parts) ctx.stroke(p);
+  ctx.fillStyle = boneGrad(k); for (const p of parts) ctx.fill(p);
+  ctx.restore();
+}
+// osso curvo (costole) come tratto spesso con contorno
+function curve(path, w, D){
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = OUT; ctx.lineWidth = w + 2.4*D; ctx.stroke(path);
+  ctx.strokeStyle = IVORY; ctx.lineWidth = w; ctx.stroke(path);
+}
+function blob(cx, cy, rx, ry, rot, D, fill){
+  const e = new Path2D(); e.ellipse(cx, cy, rx, ry, rot, 0, 7);
+  ctx.lineWidth = 2.2*D; ctx.strokeStyle = OUT; ctx.stroke(e);
+  ctx.fillStyle = fill || IVORY; ctx.fill(e);
+}
+const mid = (a,b) => [(a[0]+b[0])/2, (a[1]+b[1])/2];
+const lerp = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+const dist = (a,b) => Math.hypot(b[0]-a[0], b[1]-a[1]);
+const shift = (a,b,o) => { const L = dist(a,b) || 1, nx = -(b[1]-a[1])/L*o, ny = (b[0]-a[0])/L*o; return [[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny]]; };
+
+function drawBones(P, D){
+  const lm = last, V = i => lm[i].visibility >= .4, Q = i => P(lm[i]);
+  const LS = Q(11), RS = Q(12), LH = Q(23), RH = Q(24);
+  const N = mid(LS,RS), H = mid(LH,RH);
+  const torso = V(11) && V(12) && V(23) && V(24);
+  const T = torso ? dist(N,H) : (V(11) && V(12) ? dist(LS,RS)*1.3 : 120*D);
+  const r = [(RS[0]-LS[0])/2, (RS[1]-LS[1])/2];          // mezza larghezza spalle
+  const at = (t, k) => [N[0]+(H[0]-N[0])*t + r[0]*k, N[1]+(H[1]-N[1])*t + r[1]*k];
+  const ang = Math.atan2(r[1], r[0]);
+
+  if (torso){
+    // bacino: ali iliache e sacro
+    const hh = dist(LH,RH)/2;
+    for (const [J,sg] of [[LH,-1],[RH,1]]){
+      const c = lerp(J, H, 0.3), up = [(N[0]-H[0])/T, (N[1]-H[1])/T];
+      blob(c[0]+up[0]*T*0.1, c[1]+up[1]*T*0.1, hh*0.85, T*0.14, ang - sg*0.35, D);
+      blob(J[0]+(H[0]-J[0])*0.35 - up[0]*T*0.06, J[1]+(H[1]-J[1])*0.35 - up[1]*T*0.06, hh*0.22, T*0.05, ang, D, '#4a3f2e');
+    }
+    const sac = new Path2D(), s1 = at(0.86,-0.18), s2 = at(0.86,0.18), s3 = at(1.08,0);
+    sac.moveTo(...s1); sac.lineTo(...s2); sac.lineTo(...s3); sac.closePath();
+    ctx.lineWidth = 2.2*D; ctx.strokeStyle = OUT; ctx.stroke(sac); ctx.fillStyle = '#e3d8bc'; ctx.fill(sac);
+    // colonna vertebrale
+    for (let i = 0; i <= 16; i++){ const p = at(-0.02 + i*0.054, 0); blob(p[0], p[1], T*0.04, T*0.019, ang, D, '#e9dfc5'); }
+    // costole
+    for (let i = 0; i < 9; i++){
+      const t0 = 0.1 + i*0.058, sw = 0.5 + 0.32*Math.sin(Math.PI*(i+1.5)/10);
+      for (const sg of [-1,1]){
+        const path = new Path2D(), a = at(t0, 0), c = at(t0 - 0.04, sg*sw*1.05), e = at(t0 + 0.1 + i*0.006, sg*sw);
+        path.moveTo(...a); path.quadraticCurveTo(...c, ...e); curve(path, T*0.028, D);
+      }
+    }
+    // sterno
+    const st1 = at(0.08,0), st2 = at(0.5,0); bone(st1, st2, T*0.07, D);
+    // clavicole
+    bone(at(0.04,-0.12), LS, T*0.06, D); bone(at(0.04,0.12), RS, T*0.06, D);
+  }
+
+  // gambe
+  for (const [h,k,a,he,ft] of [[23,25,27,29,31],[24,26,28,30,32]]){
+    if (V(h) && V(k)) bone(Q(h), Q(k), T*0.15, D);
+    if (V(k) && V(a)){
+      const K = Q(k), A = Q(a);
+      const [f1,f2] = shift(K, A, T*0.035), [g1,g2] = shift(K, A, -T*0.035);
+      const out = dist(mid(f1,f2), H) > dist(mid(g1,g2), H);
+      const [o1,o2] = out ? [f1,f2] : [g1,g2], [i1,i2] = shift(K, A, (out ? -1 : 1)*T*0.012);
+      bone(o1, o2, T*0.055, D);           // perone
+      bone(i1, i2, T*0.11, D);            // tibia
+      blob(K[0], K[1], T*0.045, T*0.04, 0, D);   // rotula
+    }
+    if (V(a) && V(he)) bone(Q(a), Q(he), T*0.07, D);   // calcagno
+    if (V(he) && V(ft)){
+      const s = mid(Q(a), Q(he)), F = Q(ft);
+      for (const o of [-1,0,1]){ const [m1,m2] = shift(s, F, o*T*0.025); bone(m1, m2, T*0.035, D); }
+    }
+  }
+  // braccia
+  for (const [s,e,w,pk,ix,th] of [[11,13,15,17,19,21],[12,14,16,18,20,22]]){
+    if (V(s) && V(e)) bone(Q(s), Q(e), T*0.12, D);       // omero
+    if (V(e) && V(w)){
+      const [u1,u2] = shift(Q(e), Q(w), T*0.03), [r1,r2] = shift(Q(e), Q(w), -T*0.03);
+      bone(u1, u2, T*0.06, D); bone(r1, r2, T*0.065, D);  // ulna e radio
+    }
+    if (V(w)) for (const f of [pk, ix, th]) if (V(f)) bone(Q(w), Q(f), T*0.035, D);
+  }
+  // cranio e vertebre cervicali
+  if (V(0)){
+    const nose = Q(0), E2 = Q(2), E5 = Q(5);
+    const ew = V(7) && V(8) ? dist(Q(7), Q(8)) : (V(11) && V(12) ? dist(LS,RS)*0.45 : T*0.3);
+    if (torso) for (let i = 1; i <= 4; i++){ const p = lerp(N, nose, i*0.11); blob(p[0], p[1], T*0.035, T*0.017, ang, D, '#e9dfc5'); }
+    const me = mid(E2, E5), C = [me[0] + (me[0]-nose[0])*0.5, me[1] + (me[1]-nose[1])*0.5];
+    const a = Math.atan2(E5[1]-E2[1], E5[0]-E2[0]);
+    ctx.save(); ctx.translate(...C); ctx.rotate(a);
+    const sk = new Path2D(); sk.ellipse(0, -ew*0.12, ew*0.56, ew*0.62, 0, 0, 7);
+    const jaw = new Path2D(); jaw.moveTo(-ew*0.4, ew*0.12); jaw.quadraticCurveTo(-ew*0.36, ew*0.78, 0, ew*0.82); jaw.quadraticCurveTo(ew*0.36, ew*0.78, ew*0.4, ew*0.12); jaw.closePath();
+    ctx.lineWidth = 2.2*D; ctx.strokeStyle = OUT; ctx.stroke(sk); ctx.stroke(jaw);
+    ctx.fillStyle = boneGrad(ew*0.6); ctx.fill(sk); ctx.fill(jaw);
+    // denti
+    ctx.strokeStyle = OUT; ctx.lineWidth = 1.2*D;
+    ctx.beginPath(); ctx.moveTo(-ew*0.2, ew*0.55); ctx.lineTo(ew*0.2, ew*0.55);
+    for (let i = -3; i <= 3; i++){ ctx.moveTo(i*ew*0.055, ew*0.49); ctx.lineTo(i*ew*0.055, ew*0.61); }
+    ctx.stroke();
+    ctx.restore();
+    // orbite e cavità nasale
+    const so = ew*0.15;
+    blob(E2[0], E2[1], so, so*0.85, a, D, '#2a241b'); blob(E5[0], E5[1], so, so*0.85, a, D, '#2a241b');
+    ctx.save(); ctx.translate(...nose); ctx.rotate(a);
+    const nc = new Path2D(); nc.moveTo(0, -ew*0.1); nc.lineTo(-ew*0.07, ew*0.06); nc.lineTo(ew*0.07, ew*0.06); nc.closePath();
+    ctx.fillStyle = '#2a241b'; ctx.fill(nc); ctx.restore();
+  }
+}
+
+function draw(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const b = box(), d = devicePixelRatio || 1, P = p => [b.x + p.x*b.w, b.y + p.y*b.h];
+  // scia
+  if (data.length > 1){
+    ctx.strokeStyle = '#e8251a'; ctx.lineWidth = 3*d; ctx.lineJoin = 'round'; ctx.beginPath();
+    data.forEach((s,i) => { const [x,y] = P(s); i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+    ctx.stroke();
+  }
+  if (!last) return;
+  if ($('style').value === 'linee') {
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4*d; ctx.lineCap = 'round';
+  for (const [a,c] of BONES){
+    const p = last[a], q = last[c];
+    if (p.visibility < .4 || q.visibility < .4) continue;
+    const [x1,y1] = P(p), [x2,y2] = P(q);
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  }
+  ctx.fillStyle = '#00d0ff';
+  last.forEach((p,i) => { if (i>0 && i<11) return; if (p.visibility < .4) return; const [x,y] = P(p); ctx.beginPath(); ctx.arc(x,y,5*d,0,7); ctx.fill(); });
+  } else drawBones(P, d);
+  const j = point(last, +$('joint').value), [x,y] = P(j);
+  ctx.fillStyle = '#e8251a'; ctx.beginPath(); ctx.arc(x,y,9*d,0,7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2*d; ctx.stroke();
+}
+
+function onResults(r){
+  last = r.poseLandmarks || null;
+  if (last){
+    const j = point(last, +$('joint').value);
+    if (j.visibility > .5){ const s = { t: curT, x: j.x, y: j.y }; data.push(s); all.push(s); }
+    while (data.length && curT - data[0].t > 10) data.shift();
+    $('n').firstChild.nodeValue = all.length;
+    $('copy').disabled = !all.length;
+  }
+  draw();
+}
+
+async function loop(){
+  if (!stream) return;
+  if (ready && !busy && vid.readyState >= 2){
+    busy = true;
+    curT = (performance.now() - t0) / 1000;
+    try { await pose.send({ image: vid }); } catch(e){ console.error(e); }
+    busy = false;
+    frames++;
+    const now = performance.now();
+    if (now - fpsT > 1000){ $('fps').textContent = frames + ' fotogrammi/s'; frames = 0; fpsT = now; }
+  }
+  requestAnimationFrame(loop);
+}
+
+async function startCam(){
+  stopCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 640 }, height: { ideal: 480 } } });
+  } catch (e) {
+    stream = null;
+    st.innerHTML = '<b>Fotocamera non disponibile.</b> ' + (location.protocol === 'https:' || location.hostname === 'localhost' ? 'Controlla i permessi del browser.' : 'La pagina deve essere aperta da un indirizzo https.');
+    return;
+  }
+  vid.srcObject = stream;
+  await vid.play().catch(() => {});
+  $('stage').classList.toggle('mirror', facing === 'user');
+  $('empty').style.display = 'none';
+  $('stop').disabled = false; $('flip').disabled = false; $('stop').textContent = 'Ferma';
+  t0 = performance.now(); data = []; all = [];
+  fit(); st.textContent = 'In diretta'; loop();
+}
+function stopCam(){
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+}
+$('start').addEventListener('click', startCam);
+$('stop').addEventListener('click', () => {
+  if (stream){ stopCam(); vid.pause(); $('stop').textContent = 'Riavvia'; st.textContent = 'Fermo'; }
+  else startCam();
+});
+$('flip').addEventListener('click', () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); });
+$('style').addEventListener('change', draw);
+const reset = () => { data = []; all = []; t0 = performance.now(); $('n').firstChild.nodeValue = 0; $('copy').disabled = true; draw(); };
+$('joint').addEventListener('change', reset);
+$('clr').addEventListener('click', reset);
+$('copy').addEventListener('click', async () => {
+  const csv = 't_s;x;y\n' + all.map(s => [s.t.toFixed(3), s.x.toFixed(4), s.y.toFixed(4)].join(';').replace(/\./g, ',')).join('\n');
+  try { await navigator.clipboard.writeText(csv); $('cmsg').textContent = 'Copiato: ' + all.length + ' righe, separate da punto e virgola.'; }
+  catch { $('cmsg').textContent = 'Copia non riuscita in questo browser.'; }
+});
+}
+</script>
+</body>
+</html>
