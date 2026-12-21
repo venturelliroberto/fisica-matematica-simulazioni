@@ -27,52 +27,63 @@ pre,.scroll{overflow-x:auto}
 </head>
 <body>
 
-<header>
+<div id="app">
+<header class="bar">
 <style>
-header{max-width:1240px;margin:auto;padding:14px 16px 10px;display:flex;gap:12px;align-items:end;justify-content:space-between;flex-wrap:wrap}
-header h1{font-size:clamp(28px,6vw,40px)}
-header p{margin:4px 0 0;color:var(--mut);font-size:14px}
-.files{display:flex;gap:8px;flex-wrap:wrap}
-.files input{position:absolute;width:1px;height:1px;opacity:0}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;overflow-x:auto;scrollbar-width:none;background:var(--bg)}
+.bar h1{font-size:17px;white-space:nowrap;margin-inline-end:2px;flex:none}
+.bar a.back{flex:none}
+.bar a.back{color:var(--mut);text-decoration:none;font-size:17px;padding:6px 4px}
+.bar .btn,.bar button{min-height:40px;padding:0 12px;font-size:15px;white-space:nowrap;flex:none}
+.bar input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 </style>
-<div><p><a href="../" style="color:var(--mut)">← Simulazioni</a></p><h1>Tracker tascabile</h1><p>Videoanalisi del moto · il video resta sul tuo dispositivo</p></div>
-<div class="files">
+<a class="back" href="../" aria-label="Torna alle simulazioni">←</a>
+<h1>Tracker</h1>
 <label class="btn pri">Apri video<input type="file" accept="video/*" id="fOpen"></label>
-<button id="bCam">Camera live</button>
-<label class="btn">App fotocamera<input type="file" accept="video/*" capture="environment" id="fRec"></label>
+<button id="bCam">Camera</button>
+<label class="btn">App foto<input type="file" accept="video/*" capture="environment" id="fRec"></label>
 <button id="bDemo">Demo</button>
-</div>
 </header>
 
-<main>
+<div id="wrap">
 <style>
-main{max-width:1240px;margin:auto;padding:0 16px 48px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:980px){main{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}}
-#wrap{position:relative;background:var(--stage);border-radius:14px;overflow:hidden;touch-action:none}
-#cv{display:block;width:100%;height:300px;touch-action:none;cursor:crosshair}
-#msg{position:absolute;left:10px;right:10px;top:10px;color:#fff;background:#000b;padding:6px 10px;border-radius:8px;font-size:14px;pointer-events:none}
+#wrap{position:relative;background:var(--stage);overflow:hidden;touch-action:none;height:50vh}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#msg{position:absolute;left:8px;right:8px;top:8px;color:#fff;background:#000b;padding:6px 10px;border-radius:8px;font-size:14px;pointer-events:none;z-index:2}
 #msg:empty{display:none}
-.read{display:flex;flex-wrap:wrap;gap:4px 18px;padding:10px 2px 6px;font-size:15px}
-.read span b{color:var(--mut);font-weight:500;margin-inline-end:5px;font-family:Geist,sans-serif}
-.scale{display:flex;gap:8px;align-items:center}
-.scale input[type=range]{flex:1;accent-color:var(--acc);padding:0;border:0;background:none}
-.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
-.tools button{padding:0 4px;font-size:15px}
-.live{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding-top:10px}
-#liveInfo{font-size:15px}
-.hint{color:var(--mut);font-size:14px;margin:8px 2px 0}
-.cmdbar{display:flex;gap:8px;margin-top:10px}.cmdbar input{flex:1}
-#heard{font-size:14px;min-height:22px;margin-top:6px;color:var(--mut)}
+#live{position:absolute;inset:0;pointer-events:none;z-index:3}
+#live>*{pointer-events:auto}
+#bRecLive{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:72px;height:72px;border-radius:50%;border:4px solid #fff;background:#e5202e;color:#fff;font-size:14px;font-weight:600;padding:0}
+#bRecLive.rec{border-radius:18px}
+#bFlip,#bCloseCam{position:absolute;bottom:26px;min-height:44px;background:#000a;color:#fff;border-color:#fff6;font-size:15px}
+#bFlip{right:10px}#bCloseCam{left:10px}
+#liveInfo{position:absolute;left:50%;bottom:94px;transform:translateX(-50%);color:#fff;background:#000a;padding:3px 10px;border-radius:999px;font-size:14px;white-space:nowrap}
+#liveInfo:empty{display:none}
 </style>
-<div>
-<div id="wrap"><canvas id="cv" aria-label="Fotogramma del video con assi, scala e traccia"></canvas><div id="msg"></div></div>
-<div class="live" id="live" hidden><button id="bRecLive" class="pri">● Registra</button><button id="bFlip">Cambia camera</button><button id="bCloseCam">Chiudi</button><span class="num" id="liveInfo"></span></div>
+<canvas id="cv" aria-label="Fotogramma del video con assi, scala e traccia"></canvas><div id="msg"></div>
+<div id="live" hidden><span class="num" id="liveInfo"></span><button id="bCloseCam">Chiudi</button><button id="bRecLive" aria-label="Avvia registrazione">REC</button><button id="bFlip">Gira</button></div>
+</div>
+
+<div id="dock">
+<style>
+#dock{background:var(--bg);padding:6px 12px 8px;display:grid;gap:6px;border-bottom:1px solid var(--line)}
+.read{display:flex;gap:14px;font-size:13px;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+.read span{flex:none}
+.read span b{color:var(--mut);font-weight:500;margin-inline-end:4px;font-family:Geist,sans-serif}
+.nav{display:flex;gap:6px;align-items:center}
+.nav button{flex:none;padding:0 12px}
+.nav input[type=range]{flex:1;accent-color:var(--acc);padding:0;border:0;background:none}
+.tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tools button{padding:0 2px;font-size:15px}
+.hint{color:var(--mut);font-size:13px;margin:0;line-height:1.35}
+</style>
 <div class="read num" id="read"></div>
-<div class="scale">
+<div class="nav">
 <button id="bPrev" aria-label="Frame precedente">◀</button>
 <input type="range" id="slider" min="0" max="0" value="0" aria-label="Frame">
 <button id="bNext" aria-label="Frame successivo">▶</button>
 <button id="bStop" class="pri" hidden>Stop</button>
+<button id="bMic" hidden>Parla</button>
 </div>
 <div class="tools" id="tools">
 <button data-m="vista">Sposta</button>
@@ -82,12 +93,13 @@ main{max-width:1240px;margin:auto;padding:0 16px 48px;display:grid;gap:18px;grid
 <button data-m="assi">Assi</button>
 </div>
 <p class="hint" id="hint"></p>
-<div class="row cmdbar"><button id="bMic" class="pri" hidden>Parla</button><input id="cmd" placeholder="Comando: fps 120, scala 50 cm, avanti 5" aria-label="Comando"><button id="bRun">Esegui</button></div>
-<div id="heard" class="num"></div>
 </div>
 
-<div id="side">
+<div id="pane">
 <style>
+#pane{padding:12px 12px 40px}
+#heard{font-size:14px;min-height:22px;margin-top:8px;color:var(--mut)}
+.cmdbar{display:flex;gap:8px}.cmdbar input{flex:1}
 .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
 .tabs button{flex:none}
 .pan{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:10px}
@@ -159,8 +171,9 @@ code{font-family:"Geist Mono",monospace;font-size:14px;overflow-wrap:anywhere}
 
 <section class="pan" id="p-voce" hidden>
 <h2>Comandi vocali e scritti</h2>
-<p class="note" style="margin-top:0">Usa il tasto Parla o la casella Comando sotto il video. Esempi:</p>
-<p class="note" id="micNote">Il tasto Parla usa il riconoscimento vocale del browser (Chrome, Edge, Safari recenti); se non compare, scrivi il comando.</p>
+<div class="cmdbar"><input id="cmd" placeholder="es. fps 120, scala 50 cm, avanti 5" aria-label="Comando"><button id="bRun">Esegui</button></div>
+<div id="heard" class="num"></div>
+<p class="note" id="micNote">Il tasto Parla è accanto ai fotogrammi. Il tasto Parla usa il riconoscimento vocale del browser (Chrome, Edge, Safari recenti); se non compare, scrivi il comando.</p>
 <ul class="note">
 <li><code>fps 30</code> · <code>fps file 30</code> · <code>ricava fps</code></li>
 <li><code>scala 1 metro</code> · <code>scala 50 centimetri</code> · <code>unità millimetri</code></li>
@@ -183,7 +196,16 @@ code{font-family:"Geist Mono",monospace;font-size:14px;overflow-wrap:anywhere}
 </ul>
 </section>
 </div>
-</main>
+</div>
+<style>
+@media not ((orientation:landscape) and (min-width:600px)){#wrap{position:sticky;top:0;z-index:5}#dock{position:sticky;top:var(--wh,50vh);z-index:5}}
+@media (orientation:landscape) and (min-width:600px){
+body{overflow:hidden}
+#app{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,min(420px,42vw));grid-template-rows:auto auto minmax(0,1fr);height:100vh;height:100dvh}
+#wrap{grid-column:1;grid-row:1/4;height:auto!important}
+.bar{grid-column:2;grid-row:1;gap:6px}.bar h1{display:none}.bar .btn,.bar button{padding:0 9px;font-size:14px}#dock{grid-column:2;grid-row:2}#pane{grid-column:2;grid-row:3;overflow-y:auto}
+}
+</style>
 
 <script>
 {
@@ -290,11 +312,14 @@ const toI=(m,g=geom())=>[(m[0]-g.c0[0]-view.px)/g.s,(m[1]-g.c0[1]-view.py)/g.s];
 const ppu=()=>Math.hypot(S.cal.b[0]-S.cal.a[0],S.cal.b[1]-S.cal.a[1])/(S.L||1);
 function world(p){const k=ppu(),c=Math.cos(S.ax.th),s=Math.sin(S.ax.th),dx=p[0]-S.ax.o[0],dy=p[1]-S.ax.o[1];return[(dx*c-dy*s)/k,(-dx*s-dy*c)/k]}
 
-let lastW=0;
-function resize(){if(!src)return;const W=$('wrap').clientWidth;const H=Math.round(Math.min(W*src.h/src.w,innerHeight*.62));
-  const d=devicePixelRatio||1;cv.style.height=H+'px';cv.width=Math.round(W*d);cv.height=Math.round(H*d);lastW=W;draw()}
-const ro=new ResizeObserver(()=>{if($('wrap').clientWidth!==lastW)resize()});ro.observe($('wrap'));
-addEventListener('resize',resize);
+let lastW='';
+const land=matchMedia('(orientation:landscape) and (min-width:600px)');
+function resize(){if(!src)return;const wr=$('wrap');
+  if(!land.matches){const W=wr.clientWidth,H=Math.round(Math.min(W*src.h/src.w,innerHeight*(src.h>src.w?.6:.52)));wr.style.height=H+'px';document.documentElement.style.setProperty('--wh',H+'px')}
+  else wr.style.height='';
+  const W=wr.clientWidth,H=wr.clientHeight,d=devicePixelRatio||1;cv.width=Math.round(W*d);cv.height=Math.round(H*d);lastW=W+'x'+H;draw()}
+const ro=new ResizeObserver(()=>{const w=$('wrap');if(w.clientWidth+'x'+w.clientHeight!==lastW)resize()});ro.observe($('wrap'));
+addEventListener('resize',resize);land.addEventListener?.('change',resize);
 
 /* ---------- disegno ---------- */
 function draw(){
@@ -552,7 +577,7 @@ $('bMic').onclick=()=>{if(listening){sr?.stop();return}
 /* ---------- camera live ---------- */
 const LV=document.createElement('video');LV.muted=true;LV.playsInline=true;LV.setAttribute('playsinline','');LV.setAttribute('muted','');
 let stream=null,facing='environment',liveRaf=0,rec=null;
-function closeCam(){cancelAnimationFrame(liveRaf);rec=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;LV.srcObject=null;$('live').hidden=true;$('bRecLive').textContent='● Registra'}
+function closeCam(){cancelAnimationFrame(liveRaf);rec=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;LV.srcObject=null;$('live').hidden=true;$('bRecLive').textContent='REC';$('bRecLive').classList.remove('rec')}
 async function openCam(){
   if(!navigator.mediaDevices?.getUserMedia){msg('Questo browser non permette la fotocamera nella pagina: usa App fotocamera.');return}
   stopAll();closeCam();msg('Avvio la fotocamera…');
@@ -563,7 +588,7 @@ async function openCam(){
   const k=Math.min(1,960/Math.max(LV.videoWidth,LV.videoHeight)),w=Math.round(LV.videoWidth*k),h=Math.round(LV.videoHeight*k);
   const keep=S&&(S.kind==='live'||S.kind==='rec')&&S.w===w&&S.h===h;
   if(!keep)S=Object.assign(def(),{w,h,pts:{},mass:0,cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),fit:'0'});
-  S.kind='live';S.n=1;S.pts={};delete S.times;
+  S.kind='live';S.n=1;S.pts={};delete S.times;cur=0;
   src={kind:'live',w,h,n:1,render:async()=>{}};
   if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}
   view={z:1,px:0,py:0};sync();resize();$('live').hidden=false;
@@ -574,16 +599,16 @@ async function openCam(){
 }
 function recStart(){
   if(!stream||rec)return;const w=src.w,h=src.h,rc=document.createElement('canvas');rc.width=w;rc.height=h;const rx=rc.getContext('2d');
-  const r=rec={blobs:[],times:[],pend:0};$('bRecLive').textContent='■ Stop';
+  const r=rec={blobs:[],times:[],pend:0};$('bRecLive').textContent='STOP';$('bRecLive').classList.add('rec');
   const grab=ts=>{if(rec!==r)return;rx.drawImage(LV,0,0,w,h);fx.drawImage(rc,0,0);draw();
     const i=r.times.length;r.times.push(ts/1000);r.pend++;rc.toBlob(b=>{r.blobs[i]=b;r.pend--},'image/jpeg',.88);
-    const el=r.times[i]-r.times[0];$('liveInfo').textContent=`● ${i+1} frame · ${el.toFixed(1)} s`;
+    const el=r.times[i]-r.times[0];$('liveInfo').textContent=`● ${i+1} frame · ${el.toFixed(1)} / 10 s`;
     if(i>=899||el>=10){recStop();return}next()};
   const next=()=>{if(LV.requestVideoFrameCallback)LV.requestVideoFrameCallback((now,md)=>grab(md.captureTime??md.expectedDisplayTime??now));else requestAnimationFrame(grab)};
   next();
 }
 async function recStop(){
-  const r=rec;if(!r)return;rec=null;$('bRecLive').textContent='● Registra';msg('Elaboro i fotogrammi…');
+  const r=rec;if(!r)return;rec=null;$('bRecLive').textContent='REC';$('bRecLive').classList.remove('rec');msg('Elaboro i fotogrammi…');
   while(r.pend>0)await new Promise(z=>setTimeout(z,40));
   const w=src.w,h=src.h;closeCam();
   const blobs=r.blobs,n=blobs.length;if(n<5){msg('Registrazione troppo breve: riprova.');await loadDemo(false);return}
