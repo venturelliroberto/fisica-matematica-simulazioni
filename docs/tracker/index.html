@@ -59,7 +59,7 @@ input,select{min-height:40px;border-radius:8px}
 .ph{border-top:3px solid var(--acc)}
 .ph h2 em{font-style:normal;color:var(--acc)}
 #wrap{position:relative;background:var(--stage);border-radius:10px;overflow:hidden;touch-action:none;height:36vh}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #msg{position:absolute;left:6px;right:6px;top:6px;color:#fff;background:#000b;padding:4px 8px;border-radius:6px;font-size:13px;pointer-events:none;z-index:2}
 #msg:empty{display:none}
 #live{position:absolute;inset:0;pointer-events:none;z-index:3}#live>*{pointer-events:auto}
@@ -157,7 +157,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <section class="ph" id="ph-3" hidden>
 <h2><em>Fase 3 di 4</em> · Segui il corpo <button type="button" class="q" data-toggle="steps3" aria-label="Come si fa">?</button></h2>
 <p class="help" hidden></p>
-<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma.</li></ol>
+<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma. Per eliminare un punto sbagliato tienilo premuto sul video.</li></ol>
 <div class="trk" id="trk"></div>
 <div class="grid" style="margin-bottom:8px"><label><span><b id="massLab">Massa del corpo A (kg)</b> <button type="button" class="q" data-help="Massa del corpo selezionato: serve per forza, quantità di moto ed energia e per calcolare il centro di massa." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label></div>
 <div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="vista">Zoom</button></div>
@@ -365,25 +365,29 @@ function draw(){
 }
 
 /* ---------- interazione sul video ---------- */
-const PT=new Map();let pinch=null,act=null,moved=false,down=null,lastM=null;
+const PT=new Map();let pinch=null,act=null,moved=false,down=null,lastM=null,lp=0;
+function longPress(m){if(busy||!src)return;const g=geom();let best=null,bd=24;
+  S.tracks.forEach((t,i)=>{for(const f of Object.keys(t.pts)){const q=toS(t.pts[f],g),d=Math.hypot(q[0]-m[0],q[1]-m[1])-(i===S.ti?4:0);if(d<bd){bd=d;best=[i,f]}}});
+  if(!best)return;const[i,f]=best;delete S.tracks[i].pts[f];down=null;act=null;try{navigator.vibrate?.(30)}catch(e){}
+  msg(`Punto eliminato: corpo ${S.tracks[i].n}, frame ${f}.`);renderTrk();refresh()}
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('pointerdown',e=>{if(!src)return;cv.setPointerCapture(e.pointerId);const m=pos(e);PT.set(e.pointerId,m);
-  if(PT.size===2){const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,z:view.z,img:toI(mid)};down=null;act=null;return}
-  if(PT.size>2)return;down=m;lastM=m;moved=false;act=pick(m)});
+  if(PT.size===2){clearTimeout(lp);const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,z:view.z,img:toI(mid)};down=null;act=null;return}
+  if(PT.size>2)return;down=m;lastM=m;moved=false;act=pick(m);clearTimeout(lp);lp=setTimeout(()=>{if(down&&!moved&&PT.size===1)longPress(m)},600)});
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const m=pos(e);PT.set(e.pointerId,m);
   if(pinch&&PT.size>=2){const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];
     view.z=Math.max(1,Math.min(12,pinch.z*Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.d));const g=geom();
     view.px=mid[0]-g.c0[0]-pinch.img[0]*g.s;view.py=mid[1]-g.c0[1]-pinch.img[1]*g.s;draw();return}
-  if(!down)return;if(Math.hypot(m[0]-down[0],m[1]-down[1])>6)moved=true;if(!moved)return;
+  if(!down)return;if(Math.hypot(m[0]-down[0],m[1]-down[1])>6){moved=true;clearTimeout(lp)}if(!moved)return;
   if(act){const I=toI(m);
     if(act==='a')S.cal.a=I;else if(act==='b')S.cal.b=I;else if(act==='o')S.ax.o=I;else if(act==='p')P()[cur]=I;
     else if(act==='h'){const O=toS(S.ax.o);S.ax.th=Math.atan2(-(m[1]-O[1]),m[0]-O[0]);$('ang').value=fmt(S.ax.th*180/Math.PI)}
     draw();readout()}
   else{view.px+=m[0]-lastM[0];view.py+=m[1]-lastM[1];draw()}
   lastM=m});
-const up=e=>{if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);if(PT.size<2)pinch=null;
+const up=e=>{clearTimeout(lp);if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);if(PT.size<2)pinch=null;
   if(PT.size===0){if(down&&!moved&&!act)tap(toI(down));else if(act&&moved)refresh();down=null;act=null}};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerup',up);cv.addEventListener('contextmenu',e=>e.preventDefault());cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{if(!src)return;e.preventDefault();const m=pos(e),img=toI(m);
   view.z=Math.max(1,Math.min(12,view.z*(e.deltaY<0?1.15:1/1.15)));const g=geom();view.px=m[0]-g.c0[0]-img[0]*g.s;view.py=m[1]-g.c0[1]-img[1]*g.s;draw()},{passive:false});
 
@@ -404,8 +408,8 @@ function tap(I){
 }
 
 const HINT={vista:'Trascina per spostare, pizzica o usa la rotellina per ingrandire, tocca per tornare alla vista intera.',
-  punto:'Tocca il corpo: il punto viene registrato e si passa al fotogramma successivo. Trascina un punto per correggerlo.',
-  auto:'Vai al fotogramma di partenza e tocca il centro del corpo: la traccia prosegue da sola. Tocca il video o Stop per fermarla.',
+  punto:'Tocca il corpo: il punto viene registrato e si passa al fotogramma successivo. Trascina un punto per correggerlo, tienilo premuto per eliminarlo.',
+  auto:'Vai al fotogramma di partenza e tocca il centro del corpo: la traccia prosegue da sola. Tocca il video o Stop per fermarla. Tieni premuto su un punto per eliminarlo.',
   calib:'Trascina gli estremi del segmento blu su un oggetto di lunghezza nota e scrivi qui sotto la sua lunghezza.',
   assi:"Trascina o tocca per spostare l'origine; ruota gli assi trascinando il cerchietto sull'asse x."};
 function setMode(m){mode=m;for(const b of document.querySelectorAll('[data-m]'))b.classList.toggle('on',b.dataset.m===m);$('hint').textContent=HINT[m];draw()}
@@ -592,7 +596,7 @@ function phaseStatus(){if(!S)return;const np=S.tracks.reduce((a,t)=>a+Object.key
   const st=[src?K[S.kind]||'':'',S.setupOk?`${fmt(S.L)} ${S.unit}`:'',np?(S.tracks.length>1?`${S.tracks.length} corpi`:`${np} punti`):'',np>=3?'pronta':''];
   const done=[!!src&&S.kind!=='live',!!S.setupOk,np>=3,false];
   for(let k=1;k<=4;k++){$('st'+k).textContent=st[k-1];$('phases').children[k-1].classList.toggle('done',done[k-1]&&phase!==k)}}
-let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S)return;phaseStatus();draw();readout();if(tab==='an'){renderTable();fillSel();plot()}})}
+let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S)return;phaseStatus();if(phase===3)renderTrk();draw();readout();if(tab==='an'){renderTable();fillSel();plot()}})}
 document.addEventListener('click',e=>{const q=e.target.closest('.q');if(!q)return;e.preventDefault();const sec=q.closest('.ph');
   if(q.dataset.toggle){const el=$(q.dataset.toggle);el.hidden=!el.hidden;q.classList.toggle('on',!el.hidden);return}
   const box=sec&&sec.querySelector('.help');if(!box)return;const same=!box.hidden&&box.dataset.src===q.dataset.help;
