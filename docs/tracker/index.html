@@ -48,6 +48,9 @@ input,select{min-height:40px;border-radius:8px}
 .q{min-height:22px;width:22px;padding:0;border-radius:50%;font:600 12px Geist,sans-serif;color:var(--mut);vertical-align:1px;margin-inline-start:2px}
 .q.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .help{font-size:13px;background:color-mix(in srgb,var(--acc) 10%,var(--card));border-inline-start:3px solid var(--acc);padding:6px 10px;border-radius:6px;margin:8px 0 0}
+.trk{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.trk button[data-ti]{border-inline-start:6px solid var(--c)}
+.trk button.on{background:var(--card);color:var(--ink);border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);font-weight:600}
 .steps{margin:0 0 10px;padding-inline-start:20px;font-size:14px}.steps li{margin:2px 0}
 .ph{border-top:3px solid var(--acc)}
 .ph h2 em{font-style:normal;color:var(--acc)}
@@ -121,7 +124,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <label class="btn pri">Apri video<input type="file" accept="video/*" id="fOpen"></label>
 <button id="bCam">Camera live</button>
 <label class="btn">App fotocamera<input type="file" accept="video/*" capture="environment" id="fRec"></label>
-<button id="bDemo">Demo</button>
+<button id="bDemo">Demo lancio</button><button id="bDemo2">Demo urto</button>
 </div>
 <div class="grid">
 <label><span>fps reali di ripresa <button type="button" class="q" data-help="Fotogrammi al secondo con cui il moto è stato davvero ripreso: da questi si calcola il tempo. Per uno slow‑motion sono quelli di ripresa (es. 240)." aria-label="Spiegazione">?</button></span><input id="fpsReal" type="number" step="any" min="0.1" inputmode="decimal"></label>
@@ -149,7 +152,9 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <section class="ph" id="ph-3" hidden>
 <h2><em>Fase 3 di 4</em> · Segui il corpo <button type="button" class="q" data-toggle="steps3" aria-label="Come si fa">?</button></h2>
 <p class="help" hidden></p>
-<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma.</li></ol>
+<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma.</li></ol>
+<div class="trk" id="trk"></div>
+<div class="grid" style="margin-bottom:8px"><label><span>Massa del corpo (kg) <button type="button" class="q" data-help="Massa del corpo selezionato: serve per forza, quantità di moto ed energia e per calcolare il centro di massa." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label></div>
 <div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="vista">Zoom</button></div>
 <div class="grid" style="margin-top:8px">
 <label><span>Passo (frame) <button type="button" class="q" data-help="Ogni quanti fotogrammi registrare un punto. Con 1 si usano tutti; 2 o 3 riducono il rumore su velocità e accelerazioni." aria-label="Spiegazione">?</button></span><input id="step" type="number" step="1" min="1" inputmode="numeric"></label>
@@ -165,10 +170,10 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <p class="help" hidden></p>
 <ol class="steps" id="steps4" hidden><li>Scegli le grandezze del grafico e il tipo di fit.</li><li>Leggi i parametri del fit (per un lancio: accelerazione = 2A).</li><li>Copia o scarica la tabella.</li></ol>
 <div class="grid">
+<label><span>Dati di <button type="button" class="q" data-help="Scegli di quale corpo vedere tabella e grafico. Centro di massa: posizione media pesata con le masse, nei fotogrammi in cui tutti i corpi con massa sono tracciati. Sistema: quantità di moto e energia cinetica totali, utili per verificare la conservazione negli urti." aria-label="Spiegazione">?</button></span><select id="sel"></select></label>
 <label>Verticale<select id="yv"></select></label>
 <label>Orizzontale<select id="xv"></select></label>
 <label><span>Fit <button type="button" class="q" data-help="Lineare per un moto uniforme (pendenza = velocità); parabolico per un moto uniformemente accelerato (accelerazione = 2A). Le incertezze sono errori standard del fit e non includono errori di scala, fps o parallasse." aria-label="Spiegazione">?</button></span><select id="fit"><option value="0">nessuno</option><option value="1">lineare</option><option value="2">parabolico</option></select></label>
-<label><span>Massa (kg) <button type="button" class="q" data-help="Se la inserisci, la tabella aggiunge forza, quantità di moto ed energia cinetica, in unità SI." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label>
 </div>
 <canvas id="pc" aria-label="Grafico dei dati"></canvas>
 <div id="fitOut" class="num"></div>
@@ -201,12 +206,18 @@ const SI={m:1,cm:.01,mm:.001};
 const DEMO={w:960,h:540,n:26,ppm:350,o:[120,470],v:[1.2,3.5],g:9.81};
 let S,src=null,cur=0,mode='vista',view={z:1,px:0,py:0},busy=false,halt=false,tab='',downloads=null,dic=null,listening=false;
 
+const COL=['#ff4f00','#00a6ff','#16c060','#e0b000','#b35cff','#ff3d8b'],NAMES='ABCDEF';
+const trk=(n,m)=>({n,m,pts:{}});
+const T=()=>S.tracks[S.ti]||S.tracks[0],P=()=>T().pts;
 const def=()=>({setupOk:true,kind:'demo',w:960,h:540,n:DEMO.n,fpsReal:30,fpsFile:30,frame0:0,step:1,L:1,unit:'m',mass:0.1,r:16,thr:.6,
-  cal:{a:[100,515],b:[450,515]},ax:{o:[120,470],th:0},pts:{},yv:'y',xv:'t',fit:'2'});
+  cal:{a:[100,515],b:[450,515]},ax:{o:[120,470],th:0},tracks:[trk('A',0.1)],ti:0,view:'0',yv:'y',xv:'t',fit:'2'});
 
 /* ---------- sorgenti ---------- */
-function demoSrc(){
-  return {w:960,h:540,get n(){return DEMO.n},render:async n=>{
+const URTO={n:36,y:400,a0:150,b0:500,va:1.5,ma:.2,mb:.1,ppm:350};
+function urtoPos(n){const U=URTO,t=n/30,tc=(U.b0-U.a0-28)/(U.va*U.ppm);let xa,xb;
+  if(t<tc){xa=U.a0+U.va*t*U.ppm;xb=U.b0}else{const va=(U.ma-U.mb)/(U.ma+U.mb)*U.va,vb=2*U.ma/(U.ma+U.mb)*U.va,xc=U.a0+U.va*tc*U.ppm;xa=xc+va*(t-tc)*U.ppm;xb=U.b0+vb*(t-tc)*U.ppm}return[xa,xb]}
+function demoSrc(kind){const u=kind==='urto';
+  return {w:960,h:540,get n(){return u?URTO.n:DEMO.n},render:async n=>{
     if(fc.width!==960||fc.height!==540){fc.width=960;fc.height=540}
     const c=fx;c.fillStyle='#d8d3c6';c.fillRect(0,0,960,540);
     c.strokeStyle='#c7c0b0';c.lineWidth=2;
@@ -215,6 +226,8 @@ function demoSrc(){
     c.fillStyle='#857a64';c.fillRect(0,500,960,40);
     for(let i=0;i<10;i++){c.fillStyle=i%2?'#f4f1ea':'#1a1a1a';c.fillRect(100+i*35,508,35,14)}
     c.fillStyle='#f4f1ea';c.font='600 15px sans-serif';c.fillText('1 m',460,520);
+    if(u){c.fillStyle='#6d6352';c.fillRect(0,URTO.y+14,960,6);const[xa,xb]=urtoPos(n);
+      for(const[x,c1,c2]of[[xa,'#ffb08a','#c8330a'],[xb,'#9fd8ff','#0a5fc8']]){const g=c.createRadialGradient(x-5,URTO.y-5,2,x,URTO.y,15);g.addColorStop(0,c1);g.addColorStop(1,c2);c.fillStyle=g;c.beginPath();c.arc(x,URTO.y,14,0,7);c.fill()}return}
     const t=n/30,x=DEMO.o[0]+DEMO.v[0]*t*DEMO.ppm,y=DEMO.o[1]-(DEMO.v[1]*t-DEMO.g*t*t/2)*DEMO.ppm;
     const g=c.createRadialGradient(x-5,y-5,2,x,y,15);g.addColorStop(0,'#ffb08a');g.addColorStop(1,'#c8330a');
     c.fillStyle=g;c.beginPath();c.arc(x,y,14,0,7);c.fill();
@@ -234,9 +247,12 @@ function blankSrc(){
   return {w:S.w,h:S.h,get n(){return S.n},render:async()=>{fc.width=S.w;fc.height=S.h;fx.fillStyle='#222';fx.fillRect(0,0,S.w,S.h)}};
 }
 
-async function loadDemo(run){
-  stopAll();closeCam();S=def();src=demoSrc();view={z:1,px:0,py:0};cur=0;sync();resize();await goto(0);setPhase(1);
-  if(run){await autoTrack(DEMO.o.slice());await goto(10);msg('Demo simulata: lancio di una pallina, 30 fps, metro in basso. Apri un tuo video per iniziare.')}
+async function loadDemo(run,kind){
+  stopAll();closeCam();S=def();src=demoSrc(kind);S.demo=kind||'lancio';
+  if(kind==='urto'){Object.assign(S,{n:URTO.n,ax:{o:[URTO.a0,URTO.y],th:0},tracks:[trk('A',URTO.ma),trk('B',URTO.mb)],yv:'x',fit:'1'})}view={z:1,px:0,py:0};cur=0;sync();resize();await goto(0);setPhase(1);
+  if(run&&kind==='urto'){S.ti=0;await autoTrack([URTO.a0,URTO.y]);await goto(0);S.ti=1;await autoTrack([URTO.b0,URTO.y]);S.ti=0;S.view='sys';sync();await goto(14);
+    msg('Demo simulata: urto elastico, A 0,2 kg contro B 0,1 kg ferma, 30 fps. In Analisi scegli «Centro di massa» o «Sistema».')}
+  else if(run){await autoTrack(DEMO.o.slice());await goto(10);msg('Demo simulata: lancio di una pallina, 30 fps, metro in basso. Apri un tuo video per iniziare.')}
 }
 
 async function openFile(f){
@@ -248,13 +264,13 @@ async function openFile(f){
   try{await V.play();V.pause()}catch(e){}
   const w=V.videoWidth,h=V.videoHeight;
   if(prev&&prev.kind==='video'&&prev.w===w&&prev.h===h){S=prev}
-  else{S=Object.assign(def(),{kind:'video',w,h,pts:{},mass:0,cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),yv:'y',fit:'0'})}
+  else{S=Object.assign(def(),{kind:'video',w,h,tracks:[trk('A',0)],ti:0,view:'0',cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),yv:'y',fit:'0'})}
   src=videoSrc();S.n=src.n;view={z:1,px:0,py:0};sync();resize();await goto(0);setPhase(2);
   detectFps();
 }
 $('fOpen').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
 $('fRec').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
-$('bDemo').onclick=()=>loadDemo(true);
+$('bDemo').onclick=()=>loadDemo(true);$('bDemo2').onclick=()=>loadDemo(true,'urto');
 
 async function detectFps(){
   if(!src||S.kind!=='video'){msg(S.kind==='demo'?'Nella demo gli fps sono noti: 30.':'Con la camera live i tempi sono misurati fotogramma per fotogramma.');return}
@@ -324,12 +340,16 @@ function draw(){
   if(mode==='calib')for(const P of[A,B]){ctx.beginPath();ctx.arc(P[0],P[1],10,0,7);ctx.fillStyle='#2f86ff88';ctx.fill()}
   const lab=`${fmt(S.L)} ${S.unit}`,mx=(A[0]+B[0])/2-nx*2.4,my=(A[1]+B[1])/2-ny*2.4,tw=ctx.measureText(lab).width;
   ctx.fillStyle='#2f86ff';ctx.fillRect(mx-tw/2-5,my-10,tw+10,20);ctx.fillStyle='#fff';ctx.fillText(lab,mx-tw/2,my+5);
-  // traccia
-  const fs=frames();ctx.strokeStyle='#ff4f00';ctx.lineWidth=1.5;
-  for(const f of fs){const p=toS(S.pts[f],g);ctx.beginPath();ctx.arc(p[0],p[1],4,0,7);ctx.stroke()}
-  if(S.pts[cur]){const p=toS(S.pts[cur],g);ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(p[0],p[1],7,0,7);
-    ctx.moveTo(p[0]-14,p[1]);ctx.lineTo(p[0]+14,p[1]);ctx.moveTo(p[0],p[1]-14);ctx.lineTo(p[0],p[1]+14);ctx.stroke();
-    if(mode==='auto'){const r=S.r*g.s;ctx.lineWidth=1;ctx.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}}
+  // tracce
+  S.tracks.forEach((t,i)=>{const c=COL[i%COL.length],on=i===S.ti;ctx.strokeStyle=c;ctx.fillStyle=c;ctx.lineWidth=on?1.8:1.2;
+    for(const f of frames(t.pts)){const p=toS(t.pts[f],g);ctx.beginPath();ctx.arc(p[0],p[1],on?4:3,0,7);ctx.stroke()}
+    const q=t.pts[cur];if(q){const p=toS(q,g);ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(p[0],p[1],7,0,7);
+      if(on){ctx.moveTo(p[0]-14,p[1]);ctx.lineTo(p[0]+14,p[1]);ctx.moveTo(p[0],p[1]-14);ctx.lineTo(p[0],p[1]+14)}ctx.stroke();
+      if(S.tracks.length>1)ctx.fillText(t.n,p[0]+10,p[1]-10);
+      if(on&&mode==='auto'){const r=S.r*g.s;ctx.lineWidth=1;ctx.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}}});
+  const cm=cmPts();if(cm){ctx.strokeStyle='#ffe600';ctx.fillStyle='#ffe600';ctx.lineWidth=1.6;
+    const X=(p,r)=>{ctx.beginPath();ctx.moveTo(p[0]-r,p[1]-r);ctx.lineTo(p[0]+r,p[1]+r);ctx.moveTo(p[0]+r,p[1]-r);ctx.lineTo(p[0]-r,p[1]+r);ctx.stroke()};
+    for(const f of frames(cm.pts))X(toS(cm.pts[f],g),3);const q=cm.pts[cur];if(q){const p=toS(q,g);ctx.lineWidth=2.5;X(p,7);ctx.fillText('CM',p[0]+10,p[1]+16)}}
 }
 
 /* ---------- interazione sul video ---------- */
@@ -344,7 +364,7 @@ cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const m=pos
     view.px=mid[0]-g.c0[0]-pinch.img[0]*g.s;view.py=mid[1]-g.c0[1]-pinch.img[1]*g.s;draw();return}
   if(!down)return;if(Math.hypot(m[0]-down[0],m[1]-down[1])>6)moved=true;if(!moved)return;
   if(act){const I=toI(m);
-    if(act==='a')S.cal.a=I;else if(act==='b')S.cal.b=I;else if(act==='o')S.ax.o=I;else if(act==='p')S.pts[cur]=I;
+    if(act==='a')S.cal.a=I;else if(act==='b')S.cal.b=I;else if(act==='o')S.ax.o=I;else if(act==='p')P()[cur]=I;
     else if(act==='h'){const O=toS(S.ax.o);S.ax.th=Math.atan2(-(m[1]-O[1]),m[0]-O[0]);$('ang').value=fmt(S.ax.th*180/Math.PI)}
     draw();readout()}
   else{view.px+=m[0]-lastM[0];view.py+=m[1]-lastM[1];draw()}
@@ -358,14 +378,14 @@ cv.addEventListener('wheel',e=>{if(!src)return;e.preventDefault();const m=pos(e)
 function pick(m){const g=geom(),near=p=>{const s=toS(p,g);return Math.hypot(s[0]-m[0],s[1]-m[1])<30};
   if(mode==='calib'){if(near(S.cal.a))return'a';if(near(S.cal.b))return'b'}
   if(mode==='assi'){const O=toS(S.ax.o,g),h=[O[0]+70*Math.cos(S.ax.th),O[1]-70*Math.sin(S.ax.th)];if(Math.hypot(h[0]-m[0],h[1]-m[1])<30)return'h';if(near(S.ax.o))return'o'}
-  if(mode==='punto'&&S.pts[cur]&&near(S.pts[cur]))return'p';
+  if(mode==='punto'&&P()[cur]&&near(P()[cur]))return'p';
   return null}
 function inside(I){return I[0]>=0&&I[1]>=0&&I[0]<src.w&&I[1]<src.h}
 function tap(I){
   if(busy){halt=true;return}
   if(src.kind==='live'&&(mode==='punto'||mode==='auto')){msg('Prima registra: in anteprima puoi già sistemare scala e assi.');return}
   if(mode==='vista'){view={z:1,px:0,py:0};draw();return}
-  if(mode==='punto'){if(!inside(I))return;S.pts[cur]=I;refresh();goto(cur+S.step);return}
+  if(mode==='punto'){if(!inside(I))return;P()[cur]=I;refresh();goto(cur+S.step);return}
   if(mode==='auto'){if(!inside(I))return;autoTrack(I);return}
   if(mode==='calib'){const da=Math.hypot(I[0]-S.cal.a[0],I[1]-S.cal.a[1]),db=Math.hypot(I[0]-S.cal.b[0],I[1]-S.cal.b[1]);S.cal[da<db?'a':'b']=I;refresh();return}
   if(mode==='assi'){S.ax.o=I;refresh()}
@@ -399,13 +419,13 @@ async function autoTrack(I){
   busy=true;halt=false;$('bStop').hidden=false;
   const k=WS(),rw=Math.max(3,Math.round(S.r*k)),R=Math.max(16,Math.round(rw*2.5));
   let G=gray(),T=patch(G,Math.round(I[0]*k),Math.round(I[1]*k),rw);
-  S.pts[cur]=I;draw();let last=[I[0]*k,I[1]*k],prev=null,lost=null,cnt=0;
+  P()[cur]=I;draw();let last=[I[0]*k,I[1]*k],prev=null,lost=null,cnt=0;
   for(let n=cur+S.step;n<src.n&&!halt;n+=S.step){
     await goto(n);G=gray();
     const pr=prev?[2*last[0]-prev[0],2*last[1]-prev[1]]:last;
     const m=match(G,T,Math.round(pr[0]),Math.round(pr[1]),R);
     if(m.s<S.thr){lost={n,s:m.s};break}
-    S.pts[n]=[m.x/k,m.y/k];prev=last;last=[m.x,m.y];cnt++;
+    P()[n]=[m.x/k,m.y/k];prev=last;last=[m.x,m.y];cnt++;
     if(m.s>.8){const P=patch(G,Math.round(m.x),Math.round(m.y),rw);for(let i=0;i<T.p.length;i++)T.p[i]=.85*T.p[i]+.15*P.p[i];
       let q=0;for(const v of T.p)q+=v*v;T.q=Math.sqrt(q)||1}
     draw();readout();
@@ -420,23 +440,33 @@ $('bStop').onclick=()=>{halt=true};
 
 /* ---------- dati ---------- */
 const tOf=f=>S.times&&S.times.length?S.times[Math.min(f,S.times.length-1)]-S.times[Math.min(S.frame0,S.times.length-1)]:(f-S.frame0)/S.fpsReal;
-const frames=()=>Object.keys(S.pts).map(Number).sort((a,b)=>a-b);
-function cols(){const u=S.unit;const c=[['t','s'],['x',u],['y',u],['vx',u+'/s'],['vy',u+'/s'],['v',u+'/s'],['ax',u+'/s²'],['ay',u+'/s²']];
-  if(S.mass>0)c.push(['Fx','N'],['Fy','N'],['p','kg·m/s'],['K','J']);return c}
-function rows(){
-  const R=frames().map(f=>{const[x,y]=world(S.pts[f]);return{f,t:tOf(f),x,y}});
+const frames=(pts=P())=>Object.keys(pts).map(Number).sort((a,b)=>a-b);
+function cmPts(){const ts=S.tracks.filter(t=>t.m>0&&Object.keys(t.pts).length);if(ts.length<2)return null;const M=ts.reduce((a,t)=>a+t.m,0),o={};
+  for(const f of Object.keys(ts[0].pts))if(ts.every(t=>t.pts[f])){let x=0,y=0;for(const t of ts){x+=t.m*t.pts[f][0];y+=t.m*t.pts[f][1]}o[f]=[x/M,y/M]}
+  return{pts:o,m:M}}
+function series(sel){if(sel==='cm')return cmPts()||{pts:{},m:0};const t=S.tracks[+sel]||T();return{pts:t.pts,m:t.m}}
+function sysRows(){const ts=S.tracks.filter(t=>t.m>0&&Object.keys(t.pts).length);if(!ts.length)return[];const k=SI[S.unit];
+  const per=ts.map(t=>[t,new Map(rows(String(S.tracks.indexOf(t))).map(r=>[r.f,r]))]),out=[];
+  for(const f of frames(ts[0].pts)){let px=0,py=0,K=0,tt=null,ok=true;
+    for(const[t,m]of per){const r=m.get(f);if(!r||r.vx==null){ok=false;break}tt=r.t;px+=t.m*r.vx*k;py+=t.m*r.vy*k;K+=.5*t.m*(r.v*k)**2}
+    if(ok)out.push({f,t:tt,px,py,p:Math.hypot(px,py),K})}
+  return out}
+function cols(sel=S.view){const u=S.unit;if(sel==='sys')return[['t','s'],['px','kg·m/s'],['py','kg·m/s'],['p','kg·m/s'],['K','J']];const c=[['t','s'],['x',u],['y',u],['vx',u+'/s'],['vy',u+'/s'],['v',u+'/s'],['ax',u+'/s²'],['ay',u+'/s²']];
+  if(series(sel).m>0)c.push(['Fx','N'],['Fy','N'],['p','kg·m/s'],['K','J']);return c}
+function rows(sel=S.view){if(sel==='sys')return sysRows();const{pts,m:mass}=series(sel);
+  const R=frames(pts).map(f=>{const[x,y]=world(pts[f]);return{f,t:tOf(f),x,y}});
   const k=SI[S.unit];
   for(let i=0;i<R.length;i++){const r=R[i],a=R[i-1],b=R[i+1],a2=R[i-2],b2=R[i+2];
     if(a&&b&&b.f-r.f===r.f-a.f){const h=b.t-a.t;r.vx=(b.x-a.x)/h;r.vy=(b.y-a.y)/h;r.v=Math.hypot(r.vx,r.vy)}
     if(a2&&b2&&b.f-r.f===r.f-a.f&&b2.f-b.f===b.f-r.f&&a.f-a2.f===r.f-a.f){const d2=k=>2*((b2[k]-r[k])/(b2.t-r.t)-(r[k]-a2[k])/(r.t-a2.t))/(b2.t-a2.t);r.ax=d2('x');r.ay=d2('y')}
-    if(S.mass>0){if(r.ax!=null){r.Fx=S.mass*r.ax*k;r.Fy=S.mass*r.ay*k}if(r.v!=null){r.p=S.mass*r.v*k;r.K=.5*S.mass*(r.v*k)**2}}}
+    if(mass>0){if(r.ax!=null){r.Fx=mass*r.ax*k;r.Fy=mass*r.ay*k}if(r.v!=null){r.p=mass*r.v*k;r.K=.5*mass*(r.v*k)**2}}}
   return R}
 function fmt(v){if(v==null||!isFinite(v))return'';const a=Math.abs(v);let s=a>=1e4||(a<1e-3&&a>0)?v.toExponential(3):a>=100?v.toFixed(1):v.toPrecision(4);
   if(s.includes('.')&&!s.includes('e'))s=s.replace(/0+$/,'').replace(/\.$/,'');return s.replace('.',',')}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-function readout(){if(!S)return;const p=S.pts[cur],w=p&&world(p),t=tOf(cur);
-  $('read').innerHTML=[['frame',`${cur} / ${src?src.n-1:0}`],['t',fmt(t)+' s'],['x',w?fmt(w[0])+' '+S.unit:'—'],['y',w?fmt(w[1])+' '+S.unit:'—'],['scala',`1 ${S.unit} = ${fmt(ppu())} px`]]
+function readout(){if(!S)return;const p=P()[cur],w=p&&world(p),t=tOf(cur);
+  $('read').innerHTML=[['frame',`${cur} / ${src?src.n-1:0}`],['t',fmt(t)+' s'],['corpo',T().n],['x',w?fmt(w[0])+' '+S.unit:'—'],['y',w?fmt(w[1])+' '+S.unit:'—'],['scala',`1 ${S.unit} = ${fmt(ppu())} px`]]
     .map(([a,b])=>`<span><b>${a}</b>${esc(b)}</span>`).join('')}
 function renderTable(){const C=cols(),R=rows();
   $('tab').innerHTML=`<thead><tr><th>frame</th>${C.map(([k,u])=>`<th>${k} (${esc(u)})</th>`).join('')}</tr></thead><tbody>${
@@ -480,7 +510,7 @@ function plot(){const c=$('pc'),W=c.clientWidth,H=c.clientHeight,d=devicePixelRa
   g.fillStyle=ink;const xl=`${xv} (${U[xv]})`;g.fillText(xl,W-Rm-g.measureText(xl).width,H-6);g.fillText(`${yv} (${U[yv]})`,L+4,T+12);
   const deg=+S.fit;let F=null;
   if(deg&&P.length>deg+1){F=polyfit(P,deg);if(F){g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const x=x0+(x1-x0)*i/120,y=F.f(x);i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y))}g.save();g.rect(L,T,W-L-Rm,H-T-B);g.clip();g.stroke();g.restore()}}
-  g.fillStyle='#ff4f00';for(const[x,y]of P){g.beginPath();g.arc(X(x),Y(y),3.5,0,7);g.fill()}
+  g.fillStyle=S.view==='cm'?'#c9a800':S.view==='sys'?'#ff4f00':COL[(+S.view)%COL.length];for(const[x,y]of P){g.beginPath();g.arc(X(x),Y(y),3.5,0,7);g.fill()}
   const o=$('fitOut');
   if(!F){o.innerHTML=deg?'<span style="color:var(--mut)">Punti insufficienti per il fit.</span>':'';return}
   const pm=(v,e)=>`${fmt(v)} ± ${isFinite(e)?fmt(e):'?'}`,[C0,C1,C2]=F.c,[e0,e1,e2]=F.se;
@@ -490,25 +520,36 @@ function plot(){const c=$('pc'),W=c.clientWidth,H=c.clientHeight,d=devicePixelRa
   if(xv==='t'&&/^v/.test(yv)&&deg===1)h+=`<br><b>accelerazione = A = ${pm(C1,e1)} ${esc(S.unit)}/s²</b>`;
   h+='<br><span style="color:var(--mut);font-family:Geist,sans-serif;font-size:13px">Le incertezze sono gli errori standard del fit ai minimi quadrati: non includono errori di scala, di fps o di parallasse.</span>';
   o.innerHTML=h}
-function fillSel(){const C=cols(),ks=C.map(c=>c[0]);for(const[id,list]of[['yv',ks.filter(k=>k!=='t')],['xv',['t','x','y']]]){const s=$(id),v=S[id];s.innerHTML=list.map(k=>`<option>${k}</option>`).join('');s.value=list.includes(v)?v:list[0];S[id]=s.value}$('fit').value=S.fit}
+function fillSel(){const opts=S.tracks.map((t,i)=>[String(i),'Corpo '+t.n]);if(cmPts())opts.push(['cm','Centro di massa']);if(S.tracks.some(t=>t.m>0))opts.push(['sys','Sistema (totali)']);
+  if(!opts.some(o=>o[0]===S.view))S.view=String(S.ti);$('sel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('sel').value=S.view;
+  const C=cols(),ks=C.map(c=>c[0]);for(const[id,list]of[['yv',ks.filter(k=>k!=='t')],['xv',S.view==='sys'?['t']:['t','x','y']]]){const s=$(id),v=S[id];s.innerHTML=list.map(k=>`<option>${k}</option>`).join('');s.value=list.includes(v)?v:list[0];S[id]=s.value}$('fit').value=S.fit}
 ['yv','xv','fit'].forEach(id=>$(id).onchange=e=>{S[id]=e.target.value;plot()});
 new ResizeObserver(()=>{if(tab==='an')plot()}).observe($('pc'));
 
 /* ---------- impostazioni ---------- */
-const NUM=['fpsReal','fpsFile','frame0','step','L','mass','r','thr'];
-function sync(){for(const k of NUM)$(k).value=S[k];$('unit').value=S.unit;$('ang').value=fmt(S.ax.th*180/Math.PI).replace(',','.');
+const NUM=['fpsReal','fpsFile','frame0','step','L','r','thr'];
+function sync(){for(const k of NUM)$(k).value=S[k];$('mass').value=T().m;renderTrk();$('unit').value=S.unit;$('ang').value=fmt(S.ax.th*180/Math.PI).replace(',','.');
   $('slider').max=src?src.n-1:0;fillSel();readout();refresh()}
 for(const k of NUM)$(k).addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(!isFinite(v))return;
   S[k]=k==='step'?Math.max(1,Math.round(v)):k==='frame0'?Math.max(0,Math.round(v)):v;
   if(k==='fpsFile'&&src){S.n=src.n;$('slider').max=src.n-1}refresh()});
+$('mass').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)&&v>=0){T().m=v;fillSel();refresh()}});
+function renderTrk(){$('trk').innerHTML=S.tracks.map((t,i)=>`<button data-ti="${i}" style="--c:${COL[i%COL.length]}" class="${i===S.ti?'on':''}">${t.n} · ${Object.keys(t.pts).length}</button>`).join('')+
+  (S.tracks.length<6?'<button id="bAdd">+ corpo</button>':'')+(S.tracks.length>1?'<button id="bRm">Elimina corpo</button>':'')}
+$('trk').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ti){S.ti=+b.dataset.ti}
+  else if(b.id==='bAdd'){S.tracks.push(trk(NAMES[S.tracks.length],T().m||0));S.ti=S.tracks.length-1;msg(`Nuovo corpo ${T().n}: torna al fotogramma iniziale e traccialo.`)}
+  else if(b.id==='bRm'){const n=T().n;S.tracks.splice(S.ti,1);S.ti=Math.max(0,S.ti-1);S.view='0';msg(`Corpo ${n} eliminato.`)}
+  sync()};
+$('sel').onchange=e=>{S.view=e.target.value;fillSel();refresh()};
 $('unit').onchange=e=>{S.unit=e.target.value;fillSel();refresh()};
 $('ang').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)){S.ax.th=v*Math.PI/180;refresh()}};
 $('bT0').onclick=()=>{S.frame0=cur;$('frame0').value=cur;refresh()};
-$('bDel').onclick=()=>{delete S.pts[cur];refresh()};
-$('bClr').onclick=()=>{S.pts={};refresh();msg('Traccia cancellata.')};
+$('bDel').onclick=()=>{delete P()[cur];refresh()};
+$('bClr').onclick=()=>{T().pts={};refresh();msg(`Traccia del corpo ${T().n} cancellata.`)};
 
-function phaseStatus(){if(!S)return;const np=Object.keys(S.pts).length,K={demo:'demo',video:'video',live:'camera',rec:'registrato'};
-  const st=[src?K[S.kind]||'':'',S.setupOk?`${fmt(S.L)} ${S.unit}`:'',np?`${np} punti`:'',np>=3?'pronta':''];
+function phaseStatus(){if(!S)return;const np=S.tracks.reduce((a,t)=>a+Object.keys(t.pts).length,0),K={demo:'demo',video:'video',live:'camera',rec:'registrato'};
+  const st=[src?K[S.kind]||'':'',S.setupOk?`${fmt(S.L)} ${S.unit}`:'',np?(S.tracks.length>1?`${S.tracks.length} corpi`:`${np} punti`):'',np>=3?'pronta':''];
   const done=[!!src&&S.kind!=='live',!!S.setupOk,np>=3,false];
   for(let k=1;k<=4;k++){$('st'+k).textContent=st[k-1];$('phases').children[k-1].classList.toggle('done',done[k-1]&&phase!==k)}}
 let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S)return;phaseStatus();draw();readout();if(tab==='an'){renderTable();fillSel();plot()}})}
@@ -536,7 +577,7 @@ function command(raw){
   if((m=t.match(/(?:fps|fotogrammi)(?: reali)?(?: al secondo)? (\d+(?:\.\d+)?)/)||t.match(/(\d+(?:\.\d+)?) (?:fps|fotogrammi)/))){set('fpsReal',+m[1]);return`fps reali = ${m[1]}`}
   if((m=t.match(/(?:scala|lunghezza|calibra\w*|segmento) (\d+(?:\.\d+)?) ?([a-z]*)/))){S.L=+m[1];if(m[2])S.unit=U(m[2]);sync();return`segmento = ${m[1]} ${S.unit}`}
   if((m=t.match(/unita (?:di misura )?(\w+)/))){S.unit=U(m[1]);sync();return`unità = ${S.unit}`}
-  if((m=t.match(/massa (\d+(?:\.\d+)?) ?([a-z]*)/))){const v=+m[1]*(/gramm|^g$/.test(m[2])&&!/chilo|kg/.test(m[2])?.001:1);set('mass',v);return`massa = ${fmt(v)} kg`}
+  if((m=t.match(/massa (\d+(?:\.\d+)?) ?([a-z]*)/))){const v=+m[1]*(/gramm|^g$/.test(m[2])&&!/chilo|kg/.test(m[2])?.001:1);T().m=v;sync();return`massa ${T().n} = ${fmt(v)} kg`}
   if((m=t.match(/angolo (-?\d+(?:\.\d+)?)/))){S.ax.th=+m[1]*Math.PI/180;sync();return`angolo = ${m[1]}°`}
   if((m=t.match(/passo (\d+)/))){set('step',Math.max(1,+m[1]));return`passo = ${m[1]}`}
   if((m=t.match(/(?:frame|fotogramma) (\d+)/))){goto(+m[1]);return`frame ${m[1]}`}
@@ -546,8 +587,8 @@ function command(raw){
   if(/^(registra|via|parti)/.test(t)&&stream){rec?recStop():recStart();return rec?'registrazione avviata':'registrazione fermata'}
   if(/^(stop|ferma|basta)/.test(t)){if(rec){recStop();return'registrazione fermata'}halt=true;return'stop'}
   if(/camera|fotocamera/.test(t)){openCam();return'apro la fotocamera'}
-  if(/cancella (la )?traccia|cancella tutt/.test(t)){S.pts={};refresh();return'traccia cancellata'}
-  if(/cancella (il )?punto/.test(t)){delete S.pts[cur];refresh();return'punto cancellato'}
+  if(/cancella (la )?traccia|cancella tutt/.test(t)){T().pts={};refresh();return'traccia cancellata'}
+  if(/cancella (il )?punto/.test(t)){delete P()[cur];refresh();return'punto cancellato'}
   if((m=t.match(/(?:fit|adatta\w*|interpola\w*) (\w+)/))){const k=/lin/.test(m[1])?'1':/parab|quadr/.test(m[1])?'2':'0';S.fit=k;sync();return`fit ${['nessuno','lineare','parabolico'][k]}`}
   if((m=t.match(/grafico (\w+(?: \w\b)?)(?: in funzione di (\w+))?/))){const ks=cols().map(c=>c[0]),y=m[1].replace(/velocita|v /,'v').replace(/ /g,'');
     if(ks.includes(y)){S.yv=y;if(m[2]&&['t','x','y'].includes(m[2]))S.xv=m[2];else if(m[2]&&/tempo/.test(m[2]))S.xv='t';setPhase(4);sync();return`grafico ${S.yv}–${S.xv}`}}
@@ -584,8 +625,8 @@ async function openCam(){
   if(!LV.videoWidth)await new Promise(r=>{LV.onloadedmetadata=r;setTimeout(r,3000)});
   const k=Math.min(1,960/Math.max(LV.videoWidth,LV.videoHeight)),w=Math.round(LV.videoWidth*k),h=Math.round(LV.videoHeight*k);
   const keep=S&&(S.kind==='live'||S.kind==='rec')&&S.w===w&&S.h===h;
-  if(!keep)S=Object.assign(def(),{w,h,pts:{},mass:0,cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),fit:'0'});
-  S.kind='live';S.n=1;S.pts={};delete S.times;cur=0;
+  if(!keep)S=Object.assign(def(),{w,h,tracks:[trk('A',0)],ti:0,view:'0',cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),fit:'0'});
+  S.kind='live';S.n=1;for(const t of S.tracks)t.pts={};delete S.times;cur=0;
   src={kind:'live',w,h,n:1,render:async()=>{}};
   if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}
   view={z:1,px:0,py:0};sync();resize();$('live').hidden=false;
@@ -611,7 +652,7 @@ async function recStop(){
   const blobs=r.blobs,n=blobs.length;if(n<5){msg('Registrazione troppo breve: riprova.');await loadDemo(false);return}
   const t0=r.times[0],times=r.times.map(t=>Math.round((t-t0)*1e6)/1e6);
   const d=times.slice(1).map((t,i)=>t-times[i]),m=d.reduce((a,b)=>a+b,0)/d.length,sd=Math.sqrt(d.reduce((a,b)=>a+(b-m)**2,0)/d.length);
-  Object.assign(S,{kind:'rec',times,n,pts:{},frame0:0,fpsReal:Math.round(100/m)/100,fpsFile:Math.round(100/m)/100});
+  for(const t of S.tracks)t.pts={};Object.assign(S,{kind:'rec',times,n,frame0:0,fpsReal:Math.round(100/m)/100,fpsFile:Math.round(100/m)/100});
   src={kind:'rec',w,h,n,render:async i=>{const bm=await createImageBitmap(blobs[i]);if(fc.width!==w||fc.height!==h){fc.width=w;fc.height=h}fx.drawImage(bm,0,0,w,h);bm.close?.()}};
   sync();await goto(0);setPhase(2);
   msg(`Registrati ${n} frame in ${fmt(times[n-1])} s · Δt medio ${fmt(m*1000)} ms ± ${fmt(sd*1000)} ms (≈ ${fmt(1/m)} fps). Ora sistema scala e assi.`);
