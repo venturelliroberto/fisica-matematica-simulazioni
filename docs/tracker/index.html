@@ -648,6 +648,7 @@ document.addEventListener('click',e=>{const q=e.target.closest('.q');if(!q)retur
   sec.querySelectorAll('.q[data-help]').forEach(b=>b.classList.remove('on'));
   if(same){box.hidden=true;return}box.textContent=q.dataset.help;box.dataset.src=q.dataset.help;box.hidden=false;q.classList.add('on')});
 let phase=1;const PM={1:'vista',2:'calib',3:'auto',4:'vista'};
+const BODY=new URLSearchParams(location.search).has('body');if(BODY){PM[3]='pose';setTimeout(()=>msg('Body tracking: apri il video di una persona, imposta scala e assi; in Traccia il modo Body tracking è già scelto.'),300)}
 function setPhase(n){phase=n;if(n>2)S.setupOk=true;tab=n===4?'an':'';for(const b of $('phases').children)b.classList.toggle('on',+b.dataset.p===n);
   for(let k=1;k<=4;k++)$('ph-'+k).hidden=k!==n;setMode(PM[n]);refresh()}
 $('phases').onclick=e=>{const b=e.target.closest('button');if(b)setPhase(+b.dataset.p)};
