@@ -36,9 +36,21 @@ input,select{min-height:40px;border-radius:8px}
 .bar h1{font-size:16px;flex:none}
 .bar a.back{color:var(--mut);text-decoration:none;font-size:17px;padding:4px;flex:none}
 .bar span{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-bottom:8px}
-.phases button{padding:0 2px;font-size:13px;flex-direction:column;line-height:1.1;min-height:42px}
-.phases button small{font-size:11px;opacity:.7}
+.phases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:4px 0 10px;position:relative}
+.phases::before{content:"";position:absolute;left:12.5%;right:12.5%;top:15px;height:2px;background:var(--line)}
+.phases button{position:relative;flex-direction:column;gap:2px;border:0;background:none;padding:0 2px;min-height:58px;font-size:13px;line-height:1.15;color:var(--mut)}
+.phases i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--bg);border:2px solid var(--line);font:600 14px Geist,sans-serif;color:var(--mut)}
+.phases small{font-size:11px;min-height:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.phases button.done i{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.phases button.done{color:var(--ink)}
+.phases button.on{background:none;color:var(--ink);font-weight:600}
+.phases button.on i{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 25%,transparent)}
+.q{min-height:22px;width:22px;padding:0;border-radius:50%;font:600 12px Geist,sans-serif;color:var(--mut);vertical-align:1px;margin-inline-start:2px}
+.q.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.help{font-size:13px;background:color-mix(in srgb,var(--acc) 10%,var(--card));border-inline-start:3px solid var(--acc);padding:6px 10px;border-radius:6px;margin:8px 0 0}
+.steps{margin:0 0 10px;padding-inline-start:20px;font-size:14px}.steps li{margin:2px 0}
+.ph{border-top:3px solid var(--acc)}
+.ph h2 em{font-style:normal;color:var(--acc)}
 #wrap{position:relative;background:var(--stage);border-radius:10px;overflow:hidden;touch-action:none;height:36vh}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
 #msg{position:absolute;left:6px;right:6px;top:6px;color:#fff;background:#000b;padding:4px 8px;border-radius:6px;font-size:13px;pointer-events:none;z-index:2}
@@ -82,10 +94,10 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 </style>
 <header class="bar"><a class="back" href="../" aria-label="Torna alle simulazioni">←</a><h1>Tracker</h1><span>videoanalisi del moto</span></header>
 <nav class="phases" id="phases" aria-label="Fasi">
-<button data-p="1"><small>1</small>Video</button>
-<button data-p="2"><small>2</small>Setup</button>
-<button data-p="3"><small>3</small>Traccia</button>
-<button data-p="4"><small>4</small>Analisi</button>
+<button data-p="1"><i>1</i>Video<small id="st1"></small></button>
+<button data-p="2"><i>2</i>Setup<small id="st2"></small></button>
+<button data-p="3"><i>3</i>Traccia<small id="st3"></small></button>
+<button data-p="4"><i>4</i>Analisi<small id="st4"></small></button>
 </nav>
 <div id="left">
 <div id="wrap"><canvas id="cv" aria-label="Fotogramma del video con assi, scala e traccia"></canvas><div id="msg"></div><div id="live" hidden><span class="num" id="liveInfo"></span><button id="bCloseCam">Chiudi</button><button id="bRecLive" aria-label="Avvia o ferma la registrazione">REC</button><button id="bFlip">Gira</button></div></div>
@@ -102,7 +114,9 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <div id="rest">
 
 <section class="ph" id="ph-1">
-<h2>1 · Video</h2>
+<h2><em>Fase 1 di 4</em> · Scegli il video <button type="button" class="q" data-toggle="steps1" aria-label="Come si fa">?</button></h2>
+<p class="help" hidden></p>
+<ol class="steps" id="steps1" hidden><li>Apri un video, usa la camera oppure prova la Demo.</li><li>Controlla gli fps (o premi «Ricava fps»).</li><li>Premi Avanti.</li></ol>
 <div class="btns files">
 <label class="btn pri">Apri video<input type="file" accept="video/*" id="fOpen"></label>
 <button id="bCam">Camera live</button>
@@ -110,53 +124,58 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <button id="bDemo">Demo</button>
 </div>
 <div class="grid">
-<label>fps reali di ripresa<input id="fpsReal" type="number" step="any" min="0.1" inputmode="decimal"></label>
-<label>fps del file<input id="fpsFile" type="number" step="any" min="0.1" inputmode="decimal"></label>
+<label><span>fps reali di ripresa <button type="button" class="q" data-help="Fotogrammi al secondo con cui il moto è stato davvero ripreso: da questi si calcola il tempo. Per uno slow‑motion sono quelli di ripresa (es. 240)." aria-label="Spiegazione">?</button></span><input id="fpsReal" type="number" step="any" min="0.1" inputmode="decimal"></label>
+<label><span>fps del file <button type="button" class="q" data-help="Fotogrammi al secondo con cui il file viene riprodotto: servono solo per scorrere i fotogrammi. Di solito coincidono con quelli reali." aria-label="Spiegazione">?</button></span><input id="fpsFile" type="number" step="any" min="0.1" inputmode="decimal"></label>
 </div>
 <div class="btns"><button id="bFps">Ricava fps dal video</button></div>
-<p class="note">Con <b>Camera live</b> i tempi sono misurati fotogramma per fotogramma e gli fps qui non servono. Per uno slow‑motion metti negli fps reali quelli di ripresa (es. 240). Tieni il telefono fermo e un oggetto di lunghezza nota nel piano del moto.</p>
 <button class="next" data-go="2">Avanti: Setup →</button>
 </section>
 
 <section class="ph" id="ph-2" hidden>
-<h2>2 · Setup: scala, assi, tempo</h2>
+<h2><em>Fase 2 di 4</em> · Imposta le misure <button type="button" class="q" data-toggle="steps2" aria-label="Come si fa">?</button></h2>
+<p class="help" hidden></p>
+<ol class="steps" id="steps2" hidden><li><b>Sposta scala</b>: trascina i due estremi blu su un oggetto di lunghezza nota e scrivi la lunghezza.</li><li><b>Sposta assi</b>: metti l'origine, di solito nel punto di partenza del corpo.</li><li>Scegli il fotogramma in cui t = 0.</li></ol>
 <div class="seg"><button data-m="calib">Sposta scala</button><button data-m="assi">Sposta assi</button><button data-m="vista">Zoom</button></div>
 <div class="grid" style="margin-top:8px">
-<label>Lunghezza del segmento<input id="L" type="number" step="any" min="0" inputmode="decimal"></label>
+<label><span>Lunghezza del segmento <button type="button" class="q" data-help="Lunghezza reale dell'oggetto su cui hai appoggiato il segmento blu, nell'unità scelta." aria-label="Spiegazione">?</button></span><input id="L" type="number" step="any" min="0" inputmode="decimal"></label>
 <label>Unità<select id="unit"><option value="m">metri (m)</option><option value="cm">centimetri (cm)</option><option value="mm">millimetri (mm)</option></select></label>
-<label>Angolo asse x (°)<input id="ang" type="number" step="any" inputmode="decimal"></label>
-<label>t = 0 al frame<input id="frame0" type="number" step="1" min="0" inputmode="numeric"></label>
+<label><span>Angolo asse x (°) <button type="button" class="q" data-help="Rotazione dell'asse x rispetto all'orizzontale dell'immagine, in senso antiorario. Utile per un piano inclinato." aria-label="Spiegazione">?</button></span><input id="ang" type="number" step="any" inputmode="decimal"></label>
+<label><span>t = 0 al frame <button type="button" class="q" data-help="Fotogramma in cui il tempo vale zero, per esempio l'istante del lancio o del rilascio." aria-label="Spiegazione">?</button></span><input id="frame0" type="number" step="1" min="0" inputmode="numeric"></label>
 </div>
 <div class="btns"><button id="bT0">t = 0 al frame attuale</button></div>
 <button class="next" data-go="3">Avanti: Traccia →</button>
 </section>
 
 <section class="ph" id="ph-3" hidden>
-<h2>3 · Traccia il corpo</h2>
+<h2><em>Fase 3 di 4</em> · Segui il corpo <button type="button" class="q" data-toggle="steps3" aria-label="Come si fa">?</button></h2>
+<p class="help" hidden></p>
+<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma.</li></ol>
 <div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="vista">Zoom</button></div>
 <div class="grid" style="margin-top:8px">
-<label>Passo (frame)<input id="step" type="number" step="1" min="1" inputmode="numeric"></label>
-<label>Raggio bersaglio (px)<input id="r" type="number" step="1" min="3" inputmode="numeric"></label>
-<label>Soglia somiglianza<input id="thr" type="number" step="0.05" min="0.2" max="0.98" inputmode="decimal"></label>
+<label><span>Passo (frame) <button type="button" class="q" data-help="Ogni quanti fotogrammi registrare un punto. Con 1 si usano tutti; 2 o 3 riducono il rumore su velocità e accelerazioni." aria-label="Spiegazione">?</button></span><input id="step" type="number" step="1" min="1" inputmode="numeric"></label>
+<label><span>Raggio bersaglio (px) <button type="button" class="q" data-help="Mezzo lato del quadratino che la traccia automatica cerca nei fotogrammi: mettilo circa uguale al raggio del corpo in pixel." aria-label="Spiegazione">?</button></span><input id="r" type="number" step="1" min="3" inputmode="numeric"></label>
+<label><span>Soglia somiglianza <button type="button" class="q" data-help="Quanto il corpo deve somigliare all'immagine iniziale (da 0 a 1) perché la traccia continui. Più bassa: si perde meno, ma può agganciarsi ad altro." aria-label="Spiegazione">?</button></span><input id="thr" type="number" step="0.05" min="0.2" max="0.98" inputmode="decimal"></label>
 </div>
 <div class="btns"><button id="bDel">Cancella punto</button><button id="bClr">Cancella traccia</button></div>
 <button class="next" data-go="4">Avanti: Analisi →</button>
 </section>
 
 <section class="ph" id="ph-4" hidden>
-<h2>4 · Analisi</h2>
+<h2><em>Fase 4 di 4</em> · Leggi i risultati <button type="button" class="q" data-toggle="steps4" aria-label="Come si fa">?</button></h2>
+<p class="help" hidden></p>
+<ol class="steps" id="steps4" hidden><li>Scegli le grandezze del grafico e il tipo di fit.</li><li>Leggi i parametri del fit (per un lancio: accelerazione = 2A).</li><li>Copia o scarica la tabella.</li></ol>
 <div class="grid">
 <label>Verticale<select id="yv"></select></label>
 <label>Orizzontale<select id="xv"></select></label>
-<label>Fit<select id="fit"><option value="0">nessuno</option><option value="1">lineare</option><option value="2">parabolico</option></select></label>
-<label>Massa (kg)<input id="mass" type="number" step="any" min="0" inputmode="decimal"></label>
+<label><span>Fit <button type="button" class="q" data-help="Lineare per un moto uniforme (pendenza = velocità); parabolico per un moto uniformemente accelerato (accelerazione = 2A). Le incertezze sono errori standard del fit e non includono errori di scala, fps o parallasse." aria-label="Spiegazione">?</button></span><select id="fit"><option value="0">nessuno</option><option value="1">lineare</option><option value="2">parabolico</option></select></label>
+<label><span>Massa (kg) <button type="button" class="q" data-help="Se la inserisci, la tabella aggiunge forza, quantità di moto ed energia cinetica, in unità SI." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label>
 </div>
 <canvas id="pc" aria-label="Grafico dei dati"></canvas>
 <div id="fitOut" class="num"></div>
 <div class="tbl scroll"><table class="num" id="tab"></table></div>
 <div class="btns"><button id="bCopy">Copia tabella</button><button id="bCsv">Scarica CSV</button></div>
 <textarea id="copyBox" hidden readonly style="width:100%;height:110px;font:12px 'Geist Mono',monospace"></textarea>
-<p class="note">v: differenza centrata (xᵢ₊₁ − xᵢ₋₁)/(tᵢ₊₁ − tᵢ₋₁). a: formula a tre punti su xᵢ₋₂, xᵢ, xᵢ₊₂ (con passo uniforme vale (xᵢ₊₂ − 2xᵢ + xᵢ₋₂)/(4Δt²)). Mancano v ai primi/ultimi punti e a ai primi/ultimi due. Le grandezze dinamiche sono in unità SI. Tocca una riga per vedere il fotogramma.</p>
+<p class="note">Come sono calcolate v e a <button type="button" class="q" data-help="v: differenza centrata (xᵢ₊₁ − xᵢ₋₁)/(tᵢ₊₁ − tᵢ₋₁). a: formula a tre punti su xᵢ₋₂, xᵢ, xᵢ₊₂; con passo uniforme vale (xᵢ₊₂ − 2xᵢ + xᵢ₋₂)/(4Δt²). Per questo mancano v nei primi e ultimi punti e a nei primi e ultimi due. Tocca una riga della tabella per vedere il suo fotogramma." aria-label="Spiegazione">?</button></p>
 </section>
 
 <details><summary>Comandi vocali e scritti</summary>
@@ -193,7 +212,7 @@ const SI={m:1,cm:.01,mm:.001};
 const DEMO={w:960,h:540,n:26,ppm:350,o:[120,470],v:[1.2,3.5],g:9.81};
 let S,src=null,cur=0,mode='vista',view={z:1,px:0,py:0},busy=false,halt=false,tab='',downloads=null,dic=null,listening=false;
 
-const def=()=>({kind:'demo',w:960,h:540,n:DEMO.n,fpsReal:30,fpsFile:30,frame0:0,step:1,L:1,unit:'m',mass:0.1,r:16,thr:.6,
+const def=()=>({setupOk:true,kind:'demo',w:960,h:540,n:DEMO.n,fpsReal:30,fpsFile:30,frame0:0,step:1,L:1,unit:'m',mass:0.1,r:16,thr:.6,
   cal:{a:[100,515],b:[450,515]},ax:{o:[120,470],th:0},pts:{},yv:'y',xv:'t',fit:'2'});
 
 /* ---------- sorgenti ---------- */
@@ -495,9 +514,18 @@ $('bT0').onclick=()=>{S.frame0=cur;$('frame0').value=cur;refresh()};
 $('bDel').onclick=()=>{delete S.pts[cur];refresh()};
 $('bClr').onclick=()=>{S.pts={};refresh();msg('Traccia cancellata.')};
 
-let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S)return;draw();readout();if(tab==='an'){renderTable();fillSel();plot()}})}
+function phaseStatus(){if(!S)return;const np=Object.keys(S.pts).length,K={demo:'demo',video:'video',live:'camera',rec:'registrato'};
+  const st=[src?K[S.kind]||'':'',S.setupOk?`${fmt(S.L)} ${S.unit}`:'',np?`${np} punti`:'',np>=3?'pronta':''];
+  const done=[!!src&&S.kind!=='live',!!S.setupOk,np>=3,false];
+  for(let k=1;k<=4;k++){$('st'+k).textContent=st[k-1];$('phases').children[k-1].classList.toggle('done',done[k-1]&&phase!==k)}}
+let rq=0;function refresh(){if(rq)return;rq=requestAnimationFrame(()=>{rq=0;if(!S)return;phaseStatus();draw();readout();if(tab==='an'){renderTable();fillSel();plot()}})}
+document.addEventListener('click',e=>{const q=e.target.closest('.q');if(!q)return;e.preventDefault();const sec=q.closest('.ph');
+  if(q.dataset.toggle){const el=$(q.dataset.toggle);el.hidden=!el.hidden;q.classList.toggle('on',!el.hidden);return}
+  const box=sec&&sec.querySelector('.help');if(!box)return;const same=!box.hidden&&box.dataset.src===q.dataset.help;
+  sec.querySelectorAll('.q[data-help]').forEach(b=>b.classList.remove('on'));
+  if(same){box.hidden=true;return}box.textContent=q.dataset.help;box.dataset.src=q.dataset.help;box.hidden=false;q.classList.add('on')});
 let phase=1;const PM={1:'vista',2:'calib',3:'auto',4:'vista'};
-function setPhase(n){phase=n;tab=n===4?'an':'';for(const b of $('phases').children)b.classList.toggle('on',+b.dataset.p===n);
+function setPhase(n){phase=n;if(n>2)S.setupOk=true;tab=n===4?'an':'';for(const b of $('phases').children)b.classList.toggle('on',+b.dataset.p===n);
   for(let k=1;k<=4;k++)$('ph-'+k).hidden=k!==n;setMode(PM[n]);refresh()}
 $('phases').onclick=e=>{const b=e.target.closest('button');if(b)setPhase(+b.dataset.p)};
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){setPhase(+g.dataset.go);$('phases').scrollIntoView({block:'start',behavior:'smooth'})}});
