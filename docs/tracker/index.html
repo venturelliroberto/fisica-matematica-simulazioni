@@ -178,23 +178,11 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <p class="note">Come sono calcolate v e a <button type="button" class="q" data-help="v: differenza centrata (xᵢ₊₁ − xᵢ₋₁)/(tᵢ₊₁ − tᵢ₋₁). a: formula a tre punti su xᵢ₋₂, xᵢ, xᵢ₊₂; con passo uniforme vale (xᵢ₊₂ − 2xᵢ + xᵢ₋₂)/(4Δt²). Per questo mancano v nei primi e ultimi punti e a nei primi e ultimi due. Tocca una riga della tabella per vedere il suo fotogramma." aria-label="Spiegazione">?</button></p>
 </section>
 
-<details><summary>Comandi vocali e scritti</summary>
-<div class="cmdbar"><input id="cmd" placeholder="es. fps 120, scala 50 cm, avanti 5" aria-label="Comando"><button id="bRun">Esegui</button></div>
-<div id="heard" class="num"></div>
-<p class="note" id="micNote">Il tasto Parla usa il riconoscimento vocale del browser (Chrome, Edge, Safari recenti); se non compare, scrivi il comando.</p>
-<ul class="note">
-<li><code>camera</code> · <code>registra</code> · <code>stop</code></li><li><code>fps 30</code> · <code>fps file 30</code> · <code>ricava fps</code></li>
-<li><code>scala 1 metro</code> · <code>scala 50 centimetri</code> · <code>unità millimetri</code> · <code>angolo 30</code></li>
-<li><code>avanti</code> · <code>indietro 3</code> · <code>frame 12</code> · <code>passo 2</code> · <code>tempo zero</code></li>
-<li><code>automatico</code> · <code>punto</code> · <code>assi</code> · <code>calibra</code> · <code>stop</code></li>
-<li><code>massa 0,25</code> · <code>grafico vy</code> · <code>grafico y in funzione di x</code> · <code>fit parabolico</code></li>
-</ul>
-</details>
 <details><summary>Privacy</summary>
 <ul class="note">
 <li>Il video viene analizzato sul dispositivo: non viene caricato da nessuna parte e non viene salvato.</li>
 <li>Punti e impostazioni restano solo nella pagina aperta; la tabella esce solo se la copi o la scarichi tu.</li>
-<li>La Camera live tiene i fotogrammi solo nella memoria del dispositivo; chiudendo la pagina si perdono.</li><li>Il riconoscimento vocale è quello del browser: in Chrome l'audio va ai server di Google per la trascrizione. Detta solo comandi, mai nomi o dati personali.</li>
+<li>La Camera live tiene i fotogrammi solo nella memoria del dispositivo; chiudendo la pagina si perdono.</li>
 <li>Se nel video compaiono studenti riconoscibili, sono dati personali: meglio riprendere solo l'oggetto in moto, o seguire le regole della scuola sul consenso.</li>
 </ul>
 </details>
@@ -565,15 +553,14 @@ function command(raw){
   if(/sposta|zoom|vista/.test(t)){setMode('vista');return'modalità sposta'}
   if(/demo/.test(t)){loadDemo(true);return'demo'}
   return null}
-function runCmd(text){if(!text||!S)return;const r=command(text);$('heard').textContent=r?`«${text}» → ${r}`:`«${text}»: comando non riconosciuto`;if(r)msg(r)}
-$('bRun').onclick=()=>{runCmd($('cmd').value);$('cmd').value=''};
-$('cmd').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bRun').click()}});
+function runCmd(text){if(!text||!S)return;const r=command(text);msg(r?`«${text}» → ${r}`:`«${text}»: comando non riconosciuto`)}
+
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let sr=null;
-if(SR)$('bMic').hidden=false;
+
 $('bMic').onclick=()=>{if(listening){sr?.stop();return}
   sr=new SR();sr.lang='it-IT';sr.interimResults=true;sr.continuous=false;
   sr.onresult=e=>{let fin='',part='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else part+=r[0].transcript}
-    if(part)$('heard').textContent='… '+part;if(fin)runCmd(fin.trim())};
+    if(fin)runCmd(fin.trim())};
   sr.onstart=()=>{listening=true;$('bMic').textContent='Ascolto… tocca per finire'};
   sr.onend=()=>{listening=false;$('bMic').textContent='Parla'};
   sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed')$('micNote').textContent='Microfono non autorizzato: usa i comandi scritti.'};
