@@ -100,7 +100,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 #left{grid-column:1;grid-row:1/span 3}.bar,.phases,#rest{grid-column:2}
 }
 </style>
-<header class="bar"><a class="back" href="../" aria-label="Torna alle simulazioni">←</a><img src="logo.svg" alt="" width="32" height="32" style="flex:none;border-radius:7px"><h1>Tracker</h1><span>videoanalisi del moto</span></header>
+<header class="bar"><a class="back" href="../" aria-label="Torna alle simulazioni">←</a><img id="appLogo" src="logo.svg" alt="" width="32" height="32" style="flex:none;border-radius:7px"><h1 id="appName">Tracker</h1><span id="appSub">videoanalisi del moto</span></header>
 <nav class="phases" id="phases" aria-label="Fasi">
 <button data-p="1"><i>1</i>Video<small id="st1"></small></button>
 <button data-p="2"><i>2</i>Setup<small id="st2"></small></button>
@@ -648,7 +648,7 @@ document.addEventListener('click',e=>{const q=e.target.closest('.q');if(!q)retur
   sec.querySelectorAll('.q[data-help]').forEach(b=>b.classList.remove('on'));
   if(same){box.hidden=true;return}box.textContent=q.dataset.help;box.dataset.src=q.dataset.help;box.hidden=false;q.classList.add('on')});
 let phase=1;const PM={1:'vista',2:'calib',3:'auto',4:'vista'};
-const BODY=new URLSearchParams(location.search).has('body');if(BODY){PM[3]='pose';setTimeout(()=>msg('Body tracking: apri il video di una persona, imposta scala e assi; in Traccia il modo Body tracking è già scelto.'),300)}
+const BODY=new URLSearchParams(location.search).has('body');if(BODY){PM[3]='pose';$('appName').textContent='Body tracking';$('appSub').textContent='videoanalisi del corpo umano';$('appLogo').src='body.svg';document.title='Body tracking';const ic=document.querySelector('link[rel=icon]');if(ic)ic.href='body.svg';setTimeout(()=>msg('Apri il video di una persona che salta, corre o cade, oppure riprendila con la camera. Poi imposta scala e assi: in Traccia il Body tracking è già scelto.'),400)}
 function setPhase(n){phase=n;if(n>2)S.setupOk=true;tab=n===4?'an':'';for(const b of $('phases').children)b.classList.toggle('on',+b.dataset.p===n);
   for(let k=1;k<=4;k++)$('ph-'+k).hidden=k!==n;setMode(PM[n]);refresh()}
 $('phases').onclick=e=>{const b=e.target.closest('button');if(b)setPhase(+b.dataset.p)};
@@ -753,7 +753,8 @@ $('bFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';openC
 $('bCloseCam').onclick=()=>{closeCam();loadDemo(false)};
 
 /* ---------- avvio ---------- */
-{const q=new URLSearchParams(location.search).get('video');if(q){loadDemo(false).then(()=>{$('urlIn').value=q;openFile(q,true)})}else loadDemo(true)}
+{const q=new URLSearchParams(location.search).get('video');if(q){loadDemo(false).then(()=>{$('urlIn').value=q;openFile(q,true)})}
+ else if(BODY){$('bDemo').hidden=true;$('bDemo2').hidden=true;loadDemo(false).then(()=>{S.kind='blank';src=blankSrc();goto(0);refresh()})}else loadDemo(true)}
 }
 </script>
 </body>
