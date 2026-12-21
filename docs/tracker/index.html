@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tracker tascabile</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -99,7 +100,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 #left{grid-column:1;grid-row:1/span 3}.bar,.phases,#rest{grid-column:2}
 }
 </style>
-<header class="bar"><a class="back" href="../" aria-label="Torna alle simulazioni">←</a><h1>Tracker</h1><span>videoanalisi del moto</span></header>
+<header class="bar"><a class="back" href="../" aria-label="Torna alle simulazioni">←</a><img src="logo.svg" alt="" width="32" height="32" style="flex:none;border-radius:7px"><h1>Tracker</h1><span>videoanalisi del moto</span></header>
 <nav class="phases" id="phases" aria-label="Fasi">
 <button data-p="1"><i>1</i>Video<small id="st1"></small></button>
 <button data-p="2"><i>2</i>Setup<small id="st2"></small></button>
@@ -160,7 +161,12 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma. Per eliminare un punto sbagliato tienilo premuto sul video.</li></ol>
 <div class="trk" id="trk"></div>
 <div class="grid" style="margin-bottom:8px"><label><span><b id="massLab">Massa del corpo A (kg)</b> <button type="button" class="q" data-help="Massa del corpo selezionato: serve per forza, quantità di moto ed energia e per calcolare il centro di massa." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label></div>
-<div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="vista">Zoom</button></div>
+<div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="pose">Corpo umano</button><button data-m="vista">Zoom</button></div>
+<div id="poseBox" hidden>
+<div class="grid" style="margin-top:8px"><label><span>Punto del corpo <button type="button" class="q" data-help="Body tracking: il programma riconosce lo scheletro di una persona in ogni fotogramma e segue il punto scelto. Il centro delle anche è vicino al baricentro di una persona in piedi: utile per salti e cadute. Destra e sinistra sono quelle della persona ripresa. Per seguire più punti premi «+ corpo» e traccia un altro punto: lo scheletro già calcolato viene riusato." aria-label="Spiegazione">?</button></span><select id="joint"></select></label></div>
+<div class="btns"><button id="bPose" class="pri">Traccia il corpo dal frame attuale</button></div>
+<p class="note">La prima volta scarica il modello (circa 6 MB, serve internet); poi l'analisi avviene sul dispositivo e il video non esce dal telefono.</p>
+</div>
 <div class="grid" style="margin-top:8px">
 <label><span>Passo (frame) <button type="button" class="q" data-help="Ogni quanti fotogrammi registrare un punto. Con 1 si usano tutti; 2 o 3 riducono il rumore su velocità e accelerazioni." aria-label="Spiegazione">?</button></span><input id="step" type="number" step="1" min="1" inputmode="numeric"></label>
 <label><span>Raggio bersaglio (px) <button type="button" class="q" data-help="Mezzo lato del quadratino che la traccia automatica cerca nei fotogrammi: mettilo circa uguale al raggio del corpo in pixel." aria-label="Spiegazione">?</button></span><input id="r" type="number" step="1" min="3" inputmode="numeric"></label>
@@ -195,6 +201,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <ul class="note">
 <li>Il video viene analizzato sul dispositivo: non viene caricato da nessuna parte e non viene salvato.</li>
 <li>Punti e impostazioni restano solo nella pagina aperta; la tabella esce solo se la copi o la scarichi tu.</li>
+<li>Body tracking: il modello per riconoscere il corpo umano (MediaPipe di Google) viene scaricato una volta da internet, ma lo scheletro è calcolato sul dispositivo e nessun fotogramma viene inviato.</li>
 <li>La Camera live tiene i fotogrammi solo nella memoria del dispositivo; chiudendo la pagina si perdono.</li>
 <li>Se nel video compaiono studenti riconoscibili, sono dati personali: meglio riprendere solo l'oggetto in moto, o seguire le regole della scuola sul consenso.</li>
 </ul>
@@ -273,7 +280,7 @@ async function openFile(f,remote){
   const w=V.videoWidth,h=V.videoHeight;
   if(prev&&prev.kind==='video'&&prev.w===w&&prev.h===h){S=prev}
   else{S=Object.assign(def(),{kind:'video',w,h,tracks:[trk('A',0)],ti:0,view:'0',cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),yv:'y',fit:'0'})}
-  src=videoSrc();S.n=src.n;view={z:1,px:0,py:0};sync();resize();await goto(0);
+  src=videoSrc();S.pose=null;S.n=src.n;view={z:1,px:0,py:0};sync();resize();await goto(0);
   try{fx.getImageData(0,0,1,1)}catch(e){msg('Il server del video non permette di analizzarne i fotogrammi: scarica il video e aprilo con «Apri video».');return}
   setPhase(2);
   detectFps();
@@ -359,6 +366,9 @@ function draw(){
       if(on){ctx.moveTo(p[0]-14,p[1]);ctx.lineTo(p[0]+14,p[1]);ctx.moveTo(p[0],p[1]-14);ctx.lineTo(p[0],p[1]+14)}ctx.stroke();
       if(S.tracks.length>1)ctx.fillText(t.n,p[0]+10,p[1]-10);
       if(on&&mode==='auto'){const r=S.r*g.s;ctx.lineWidth=1;ctx.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}}});
+  const SK=mode==='pose'&&S.pose&&S.pose[cur];if(SK){ctx.strokeStyle='#38d6ff';ctx.fillStyle='#38d6ff';ctx.lineWidth=2;
+    for(const[a,b]of BONES){const p=SK[a],q=SK[b];if(p[2]<.5||q[2]<.5)continue;const P1=toS(p,g),P2=toS(q,g);ctx.beginPath();ctx.moveTo(P1[0],P1[1]);ctx.lineTo(P2[0],P2[1]);ctx.stroke()}
+    for(const i of[0,11,12,13,14,15,16,23,24,25,26,27,28]){const p=SK[i];if(p[2]<.5)continue;const q=toS(p,g);ctx.beginPath();ctx.arc(q[0],q[1],3,0,7);ctx.fill()}}
   const cm=cmPts();if(cm){ctx.strokeStyle='#ffe600';ctx.fillStyle='#ffe600';ctx.lineWidth=1.6;
     const X=(p,r)=>{ctx.beginPath();ctx.moveTo(p[0]-r,p[1]-r);ctx.lineTo(p[0]+r,p[1]+r);ctx.moveTo(p[0]+r,p[1]-r);ctx.lineTo(p[0]-r,p[1]+r);ctx.stroke()};
     for(const f of frames(cm.pts))X(toS(cm.pts[f],g),3);const q=cm.pts[cur];if(q){const p=toS(q,g);ctx.lineWidth=2.5;X(p,7);ctx.fillText('CM',p[0]+10,p[1]+16)}}
@@ -403,6 +413,7 @@ function tap(I){
   if(mode==='vista'){view={z:1,px:0,py:0};draw();return}
   if(mode==='punto'){if(!inside(I))return;P()[cur]=I;refresh();goto(cur+S.step);return}
   if(mode==='auto'){if(!inside(I))return;autoTrack(I);return}
+  if(mode==='pose'){poseTrack();return}
   if(mode==='calib'){const da=Math.hypot(I[0]-S.cal.a[0],I[1]-S.cal.a[1]),db=Math.hypot(I[0]-S.cal.b[0],I[1]-S.cal.b[1]);S.cal[da<db?'a':'b']=I;refresh();return}
   if(mode==='assi'){S.ax.o=I;refresh()}
 }
@@ -411,8 +422,9 @@ const HINT={vista:'Trascina per spostare, pizzica o usa la rotellina per ingrand
   punto:'Tocca il corpo: il punto viene registrato e si passa al fotogramma successivo. Trascina un punto per correggerlo, tienilo premuto per eliminarlo.',
   auto:'Vai al fotogramma di partenza e tocca il centro del corpo: la traccia prosegue da sola. Tocca il video o Stop per fermarla. Tieni premuto su un punto per eliminarlo.',
   calib:'Trascina gli estremi del segmento blu su un oggetto di lunghezza nota e scrivi qui sotto la sua lunghezza.',
-  assi:"Trascina o tocca per spostare l'origine; ruota gli assi trascinando il cerchietto sull'asse x."};
-function setMode(m){mode=m;for(const b of document.querySelectorAll('[data-m]'))b.classList.toggle('on',b.dataset.m===m);$('hint').textContent=HINT[m];draw()}
+  assi:"Trascina o tocca per spostare l'origine; ruota gli assi trascinando il cerchietto sull'asse x.",
+  pose:'Vai al fotogramma di partenza, scegli il punto del corpo e premi «Traccia il corpo» (o tocca il video). Lo scheletro riconosciuto si vede in azzurro. Tocca il video o Stop per fermare.'};
+function setMode(m){mode=m;$('poseBox').hidden=m!=='pose';for(const b of document.querySelectorAll('[data-m]'))b.classList.toggle('on',b.dataset.m===m);$('hint').textContent=HINT[m];draw()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
 
 /* ---------- inseguimento automatico (correlazione normalizzata) ---------- */
@@ -452,6 +464,39 @@ async function autoTrack(I){
   else msg(`Traccia completata: ${cnt+1} punti. Passa ad Analisi.`);
 }
 function stopAll(){halt=true}
+
+/* ---------- body tracking (MediaPipe Pose, sul dispositivo) ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const POSE_MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const JOINTS=[['hip','Centro delle anche (≈ baricentro)',[23,24]],['sp','Centro delle spalle',[11,12]],['0','Naso (testa)',[0]],
+  ['16','Polso destro',[16]],['15','Polso sinistro',[15]],['14','Gomito destro',[14]],['13','Gomito sinistro',[13]],
+  ['26','Ginocchio destro',[26]],['25','Ginocchio sinistro',[25]],['28','Caviglia destra',[28]],['27','Caviglia sinistra',[27]],
+  ['32','Punta piede destro',[32]],['31','Punta piede sinistro',[31]]];
+const BONES=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32]];
+$('joint').innerHTML=JOINTS.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');
+let poseLM=null,poseLoad=null;
+async function poseInit(){if(poseLM)return poseLM;
+  if(!poseLoad)poseLoad=(async()=>{const m=await import(MP+'/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(MP+'/wasm');
+    const o=d=>({baseOptions:{modelAssetPath:POSE_MODEL,delegate:d},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5});
+    try{return await m.PoseLandmarker.createFromOptions(fs,o('GPU'))}catch(e){return await m.PoseLandmarker.createFromOptions(fs,o('CPU'))}})();
+  try{poseLM=await poseLoad}catch(e){poseLoad=null;throw e}return poseLM}
+function poseAt(n){S.pose=S.pose||{};if(n in S.pose)return S.pose[n];
+  const r=poseLM.detect(fc),L=r&&r.landmarks&&r.landmarks[0];
+  return S.pose[n]=L?L.map(p=>[p.x*src.w,p.y*src.h,p.visibility==null?1:p.visibility]):null}
+function jointPt(L,key){if(!L)return null;const ids=JOINTS.find(j=>j[0]===key)[2];let x=0,y=0;
+  for(const i of ids){const p=L[i];if(!p||p[2]<.5)return null;x+=p[0];y+=p[1]}return[x/ids.length,y/ids.length]}
+async function poseTrack(){
+  if(busy)return;if(!src)return;if(S.kind==='live'){msg('Prima registra: il body tracking lavora sul video registrato.');return}
+  busy=true;halt=false;$('bStop').hidden=false;
+  if(!poseLM)msg('Carico il modello del corpo umano… la prima volta può richiedere qualche secondo.');
+  try{await poseInit()}catch(e){busy=false;$('bStop').hidden=true;msg('Non riesco a caricare il body tracking: la prima volta serve una connessione a internet.');return}
+  const key=$('joint').value,t=T();t.j=JOINTS.find(j=>j[0]===key)[1];let cnt=0,miss=0,n0=cur;
+  for(let n=cur;n<src.n&&!halt;n+=S.step){await goto(n);const p=jointPt(poseAt(n),key);
+    if(p){t.pts[n]=p;cnt++}else{delete t.pts[n];miss++}draw();readout();await new Promise(r=>setTimeout(r,0))}
+  busy=false;$('bStop').hidden=true;renderTrk();refresh();
+  const fine=`${cnt} punti per «${t.j}» dal frame ${n0}`+(miss?`; in ${miss} fotogrammi la persona o il punto non erano riconoscibili e sono stati saltati.`:'.');
+  msg(halt?'Fermato: '+fine:'Body tracking completato: '+fine)}
+$('bPose').onclick=()=>poseTrack();
 $('bStop').onclick=()=>{halt=true};
 
 /* ---------- dati ---------- */
@@ -564,7 +609,7 @@ function cmInfo(){const el=$('cmInfo'),tr=S.tracks.filter(t=>Object.keys(t.pts).
   else h=S.view==='cm'?`Stai vedendo il <b>centro di massa</b> (crocette gialle sul video), massa totale ${fmt(cmPts().m)} kg.`:`Centro di massa disponibile. <button id="bShowCm">Mostra centro di massa</button>`;
   el.innerHTML=h}
 document.addEventListener('click',e=>{if(e.target.id==='bShowCm'){S.view='cm';PV=null;fillSel();refresh()}});
-function fillSel(){const opts=S.tracks.map((t,i)=>[String(i),'Corpo '+t.n]);if(cmPts())opts.push(['cm','Centro di massa']);if(S.tracks.some(t=>t.m>0))opts.push(['sys','Sistema (totali)']);
+function fillSel(){const opts=S.tracks.map((t,i)=>[String(i),'Corpo '+t.n+(t.j?` (${t.j})`:'')]);if(cmPts())opts.push(['cm','Centro di massa']);if(S.tracks.some(t=>t.m>0))opts.push(['sys','Sistema (totali)']);
   if(!opts.some(o=>o[0]===S.view))S.view=String(S.ti);$('sel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('sel').value=S.view;cmInfo();
   const C=cols(),ks=C.map(c=>c[0]);for(const[id,list]of[['yv',ks.filter(k=>k!=='t')],['xv',S.view==='sys'?['t']:['t','x','y']]]){const s=$(id),v=S[id];s.innerHTML=list.map(k=>`<option>${k}</option>`).join('');s.value=list.includes(v)?v:list[0];S[id]=s.value}$('fit').value=S.fit}
 ['yv','xv','fit'].forEach(id=>$(id).onchange=e=>{S[id]=e.target.value;if(id!=='fit')PV=null;plot()});
@@ -578,7 +623,7 @@ for(const k of NUM)$(k).addEventListener('change',e=>{const v=parseFloat(String(
   S[k]=k==='step'?Math.max(1,Math.round(v)):k==='frame0'?Math.max(0,Math.round(v)):v;
   if(k==='fpsFile'&&src){S.n=src.n;$('slider').max=src.n-1}refresh()});
 $('mass').addEventListener('input',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)&&v>=0){T().m=v;renderTrk();refresh()}});
-function renderTrk(){$('massLab').textContent=`Massa del corpo ${T().n} (kg)`;$('trk').innerHTML=S.tracks.map((t,i)=>`<button data-ti="${i}" style="--c:${COL[i%COL.length]}" class="${i===S.ti?'on':''}">${t.n} · ${t.m>0?fmt(t.m)+' kg':'<span style="color:#d33">massa?</span>'} · ${Object.keys(t.pts).length} pt</button>`).join('')+
+function renderTrk(){$('massLab').textContent=`Massa del corpo ${T().n} (kg)`;$('trk').innerHTML=S.tracks.map((t,i)=>`<button data-ti="${i}" style="--c:${COL[i%COL.length]}" class="${i===S.ti?'on':''}">${t.n}${t.j?' · '+t.j:''} · ${t.m>0?fmt(t.m)+' kg':'<span style="color:#d33">massa?</span>'} · ${Object.keys(t.pts).length} pt</button>`).join('')+
   (S.tracks.length<6?'<button id="bAdd">+ corpo</button>':'')+(S.tracks.length>1?'<button id="bRm">Elimina corpo</button>':'')}
 $('trk').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ti){S.ti=+b.dataset.ti}

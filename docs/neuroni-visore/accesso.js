@@ -1,8 +1,7 @@
 // Richiesta della parola chiave prima di mostrare la scena.
 // Protezione leggera: tiene fuori chi arriva per caso, non chi scarica i file dal repository.
 (function () {
-  var KEY = "neuroni-accesso";
-  try { if (sessionStorage.getItem(KEY) === "ok") return; } catch (e) {}
+  // La parola chiave viene chiesta a ogni apertura della pagina.
 
   var css = document.createElement("style");
   css.textContent =
@@ -21,7 +20,7 @@
     '<p>Inserisci la parola chiave per entrare.</p>' +
     '<input type="password" aria-label="Parola chiave" autofocus>' +
     '<button type="submit">Entra</button><p class="err" role="alert"></p></form>';
-  document.body.appendChild(gate);
+  (document.body || document.documentElement).appendChild(gate);
 
   var form = gate.querySelector("form");
   var input = gate.querySelector("input");
@@ -42,7 +41,6 @@
     if (!parola) { err.textContent = "Scrivi la parola chiave."; return; }
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(parola)).then(function (h) {
       if (hex(h) === atteso) {
-        try { sessionStorage.setItem(KEY, "ok"); } catch (e) {}
         gate.remove();
       } else {
         err.textContent = "Parola chiave errata.";

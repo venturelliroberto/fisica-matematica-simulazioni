@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logo Tracker: traiettoria a punti su assi cartesiani">
+<rect width="64" height="64" rx="14" fill="#1e2023"/>
+<path d="M12 52H56M12 52V8" stroke="#9ba1a9" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+<path d="M53 49l4 3-4 3M9 11l3-4 3 4" stroke="#9ba1a9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<path d="M14 48Q32 0 52 46" stroke="#ff4f00" stroke-width="1.2" stroke-dasharray="2 3" fill="none" opacity=".7"/>
+<g fill="#ff4f00"><circle cx="14" cy="48" r="2.6"/><circle cx="19.2" cy="36" r="2.6"/><circle cx="24.4" cy="28.3" r="2.6"/><circle cx="29.6" cy="24.8" r="2.6"/><circle cx="34.8" cy="25.5" r="2.6"/><circle cx="40" cy="30.4" r="2.6"/><circle cx="45.2" cy="38.2" r="2.6"/><circle cx="50.4" cy="44" r="2.6"/></g>
+<path d="M24.4 28.3L33 22.6" stroke="#ecedef" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M29.4 21.4L34 22l-1.9 4.2" stroke="#ecedef" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
