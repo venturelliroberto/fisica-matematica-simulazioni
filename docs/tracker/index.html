@@ -48,6 +48,7 @@ input,select{min-height:40px;border-radius:8px}
 .q{min-height:22px;width:22px;padding:0;border-radius:50%;font:600 12px Geist,sans-serif;color:var(--mut);vertical-align:1px;margin-inline-start:2px}
 .q.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .help{font-size:13px;background:color-mix(in srgb,var(--acc) 10%,var(--card));border-inline-start:3px solid var(--acc);padding:6px 10px;border-radius:6px;margin:8px 0 0}
+.pzbar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:4px}.pzbar button{min-height:30px;font-size:13px}
 .cminfo{grid-column:1/-1;font-size:14px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#ffe600 22%,var(--card));border-inline-start:4px solid #e0b000;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .cminfo:empty{display:none}.cminfo button{min-height:32px}
 #massLab{font-weight:600;color:var(--ink)}
@@ -181,6 +182,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <label><span>Fit <button type="button" class="q" data-help="Lineare per un moto uniforme (pendenza = velocità); parabolico per un moto uniformemente accelerato (accelerazione = 2A). Le incertezze sono errori standard del fit e non includono errori di scala, fps o parallasse." aria-label="Spiegazione">?</button></span><select id="fit"><option value="0">nessuno</option><option value="1">lineare</option><option value="2">parabolico</option></select></label>
 </div>
 <canvas id="pc" aria-label="Grafico dei dati"></canvas>
+<div class="pzbar"><span>Due dita: zoom degli assi e spostamento · doppio tocco: adatta</span><button id="bFitView">Adatta</button></div>
 <div id="fitOut" class="num"></div>
 <div class="tbl scroll"><table class="num" id="tab"></table></div>
 <div class="btns"><button id="bCopy">Copia tabella</button><button id="bCsv">Scarica CSV</button><button id="bDrive" hidden>Condividi / Drive</button></div>
@@ -505,6 +507,27 @@ function polyfit(P,d){const n=d+1,A=[],b=[];for(let i=0;i<n;i++){A.push(new Arra
   const dof=P.length-n,s2=dof>0?ssr/dof:NaN;return{c,se:Inv.map((r,i)=>Math.sqrt(s2*r[i])),R2:sst>0?1-ssr/sst:1,f}}
 function nice(a,b,n){const sp=(b-a)||1,st=10**Math.floor(Math.log10(sp/n)),e=sp/n/st,step=st*(e>=5?10:e>=2?5:e>=1.5?2:1),o=[];
   for(let v=Math.ceil(a/step)*step;v<=b+step*1e-9;v+=step)o.push(+v.toPrecision(10));return o}
+let PV=null,PR=null,PG=null;
+{const pc=$('pc');let st=null,lastTap=0,md=null;
+  const rel=t=>{const r=pc.getBoundingClientRect();return[t.clientX-r.left,t.clientY-r.top]};
+  const val=(m,R0)=>[R0.x0+(m[0]-PG.L)/(PG.W-PG.L-PG.Rm)*(R0.x1-R0.x0),R0.y1-(m[1]-PG.T)/(PG.H-PG.T-PG.B)*(R0.y1-R0.y0)];
+  pc.addEventListener('touchstart',e=>{if(e.touches.length===2&&PR&&PG){e.preventDefault();const a=rel(e.touches[0]),b=rel(e.touches[1]);
+      st={a,b,R0:{...PR},m:val([(a[0]+b[0])/2,(a[1]+b[1])/2],PR)}}
+    else if(e.touches.length===1){const n=Date.now();if(n-lastTap<300){PV=null;plot()}lastTap=n}},{passive:false});
+  pc.addEventListener('touchmove',e=>{if(!st||e.touches.length<2)return;e.preventDefault();const a=rel(e.touches[0]),b=rel(e.touches[1]),R0=st.R0;
+    const dx0=Math.abs(st.a[0]-st.b[0]),dy0=Math.abs(st.a[1]-st.b[1]),dx=Math.abs(a[0]-b[0]),dy=Math.abs(a[1]-b[1]);
+    const sx=dx0>40?dx0/Math.max(dx,10):1,sy=dy0>40?dy0/Math.max(dy,10):1,spx=(R0.x1-R0.x0)*sx,spy=(R0.y1-R0.y0)*sy,mid=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+    const fx=(mid[0]-PG.L)/(PG.W-PG.L-PG.Rm),fy=(mid[1]-PG.T)/(PG.H-PG.T-PG.B);
+    PV={x0:st.m[0]-fx*spx,x1:st.m[0]+(1-fx)*spx,y1:st.m[1]+fy*spy,y0:st.m[1]-(1-fy)*spy};plot()},{passive:false});
+  pc.addEventListener('touchend',e=>{if(e.touches.length<2)st=null});
+  pc.addEventListener('wheel',e=>{if(!PR||!PG)return;e.preventDefault();const m=rel(e),v=val(m,PR),k=e.deltaY<0?1/1.15:1.15;
+    PV={x0:v[0]-(v[0]-PR.x0)*k,x1:v[0]+(PR.x1-v[0])*k,y0:v[1]-(v[1]-PR.y0)*k,y1:v[1]+(PR.y1-v[1])*k};plot()},{passive:false});
+  pc.addEventListener('mousedown',e=>{if(PR&&PG)md={m:rel(e),R0:{...PR}}});
+  addEventListener('mousemove',e=>{if(!md)return;const m=rel(e),R0=md.R0,kx=(R0.x1-R0.x0)/(PG.W-PG.L-PG.Rm),ky=(R0.y1-R0.y0)/(PG.H-PG.T-PG.B),ddx=(m[0]-md.m[0])*kx,ddy=(m[1]-md.m[1])*ky;
+    PV={x0:R0.x0-ddx,x1:R0.x1-ddx,y0:R0.y0+ddy,y1:R0.y1+ddy};plot()});
+  addEventListener('mouseup',()=>{md=null});
+  pc.addEventListener('dblclick',()=>{PV=null;plot()});
+  $('bFitView').onclick=()=>{PV=null;plot()};}
 function plot(){const c=$('pc'),W=c.clientWidth,H=c.clientHeight,d=devicePixelRatio||1;if(!W)return;c.width=W*d;c.height=H*d;
   const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
   const ink=getComputedStyle(document.body).color,mut=getComputedStyle($('hint')).color,line=getComputedStyle($('ph-4')).borderTopColor;
@@ -512,15 +535,15 @@ function plot(){const c=$('pc'),W=c.clientWidth,H=c.clientHeight,d=devicePixelRa
   const U=Object.fromEntries(cols());g.font='13px Geist,sans-serif';
   if(P.length<2){g.fillStyle=mut;g.fillText('Servono almeno due valori per il grafico.',12,24);$('fitOut').textContent='';return}
   let x0=Math.min(...P.map(p=>p[0])),x1=Math.max(...P.map(p=>p[0])),y0=Math.min(...P.map(p=>p[1])),y1=Math.max(...P.map(p=>p[1]));
-  if(x0===x1){x0-=1;x1+=1}if(y0===y1){y0-=1;y1+=1}const py=(y1-y0)*.08;y0-=py;y1+=py;
-  const L=58,Rm=12,T=12,B=40,X=v=>L+(v-x0)/(x1-x0)*(W-L-Rm),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
+  if(x0===x1){x0-=1;x1+=1}if(y0===y1){y0-=1;y1+=1}const py=(y1-y0)*.08;y0-=py;y1+=py;if(PV)({x0,x1,y0,y1}=PV);PR={x0,x1,y0,y1};
+  const L=58,Rm=12,T=12,B=40;PG={L,Rm,T,B,W,H};const X=v=>L+(v-x0)/(x1-x0)*(W-L-Rm),Y=v=>T+(y1-v)/(y1-y0)*(H-T-B);
   g.strokeStyle=line;g.fillStyle=mut;g.lineWidth=1;
   for(const v of nice(x0,x1,Math.max(4,Math.floor(W/70)))){g.beginPath();g.moveTo(X(v),T);g.lineTo(X(v),H-B);g.stroke();const s=fmt(v);g.fillText(s,X(v)-g.measureText(s).width/2,H-B+16)}
   for(const v of nice(y0,y1,5)){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-Rm,Y(v));g.stroke();const s=fmt(v);g.fillText(s,L-6-g.measureText(s).width,Y(v)+4)}
   g.fillStyle=ink;const xl=`${xv} (${U[xv]})`;g.fillText(xl,W-Rm-g.measureText(xl).width,H-6);g.fillText(`${yv} (${U[yv]})`,L+4,T+12);
   const deg=+S.fit;let F=null;
-  if(deg&&P.length>deg+1){F=polyfit(P,deg);if(F){g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const x=x0+(x1-x0)*i/120,y=F.f(x);i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y))}g.save();g.rect(L,T,W-L-Rm,H-T-B);g.clip();g.stroke();g.restore()}}
-  g.fillStyle=S.view==='cm'?'#c9a800':S.view==='sys'?'#ff4f00':COL[(+S.view)%COL.length];for(const[x,y]of P){g.beginPath();g.arc(X(x),Y(y),3.5,0,7);g.fill()}
+  if(deg&&P.length>deg+1){F=polyfit(P,deg);if(F){g.save();g.beginPath();g.rect(L,T,W-L-Rm,H-T-B);g.clip();g.strokeStyle=ink;g.lineWidth=2;g.beginPath();for(let i=0;i<=120;i++){const x=x0+(x1-x0)*i/120,y=F.f(x);i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y))}g.stroke();g.restore()}}
+  g.fillStyle=S.view==='cm'?'#c9a800':S.view==='sys'?'#ff4f00':COL[(+S.view)%COL.length];g.save();g.beginPath();g.rect(L,T,W-L-Rm,H-T-B);g.clip();for(const[x,y]of P){g.beginPath();g.arc(X(x),Y(y),3.5,0,7);g.fill()}g.restore();
   const o=$('fitOut');
   if(!F){o.innerHTML=deg?'<span style="color:var(--mut)">Punti insufficienti per il fit.</span>':'';return}
   const pm=(v,e)=>`${fmt(v)} ± ${isFinite(e)?fmt(e):'?'}`,[C0,C1,C2]=F.c,[e0,e1,e2]=F.se;
@@ -536,11 +559,11 @@ function cmInfo(){const el=$('cmInfo'),tr=S.tracks.filter(t=>Object.keys(t.pts).
   else if(!cmPts()||!Object.keys(cmPts().pts).length)h='Centro di massa: i corpi non hanno fotogrammi tracciati in comune.';
   else h=S.view==='cm'?`Stai vedendo il <b>centro di massa</b> (crocette gialle sul video), massa totale ${fmt(cmPts().m)} kg.`:`Centro di massa disponibile. <button id="bShowCm">Mostra centro di massa</button>`;
   el.innerHTML=h}
-document.addEventListener('click',e=>{if(e.target.id==='bShowCm'){S.view='cm';fillSel();refresh()}});
+document.addEventListener('click',e=>{if(e.target.id==='bShowCm'){S.view='cm';PV=null;fillSel();refresh()}});
 function fillSel(){const opts=S.tracks.map((t,i)=>[String(i),'Corpo '+t.n]);if(cmPts())opts.push(['cm','Centro di massa']);if(S.tracks.some(t=>t.m>0))opts.push(['sys','Sistema (totali)']);
   if(!opts.some(o=>o[0]===S.view))S.view=String(S.ti);$('sel').innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('sel').value=S.view;cmInfo();
   const C=cols(),ks=C.map(c=>c[0]);for(const[id,list]of[['yv',ks.filter(k=>k!=='t')],['xv',S.view==='sys'?['t']:['t','x','y']]]){const s=$(id),v=S[id];s.innerHTML=list.map(k=>`<option>${k}</option>`).join('');s.value=list.includes(v)?v:list[0];S[id]=s.value}$('fit').value=S.fit}
-['yv','xv','fit'].forEach(id=>$(id).onchange=e=>{S[id]=e.target.value;plot()});
+['yv','xv','fit'].forEach(id=>$(id).onchange=e=>{S[id]=e.target.value;if(id!=='fit')PV=null;plot()});
 new ResizeObserver(()=>{if(tab==='an')plot()}).observe($('pc'));
 
 /* ---------- impostazioni ---------- */
@@ -558,7 +581,7 @@ $('trk').onclick=e=>{const b=e.target.closest('button');if(!b)return;
   else if(b.id==='bAdd'){S.tracks.push(trk(NAMES[S.tracks.length],T().m||0));S.ti=S.tracks.length-1;msg(`Nuovo corpo ${T().n}: torna al fotogramma iniziale e traccialo.`)}
   else if(b.id==='bRm'){const n=T().n;S.tracks.splice(S.ti,1);S.ti=Math.max(0,S.ti-1);S.view='0';msg(`Corpo ${n} eliminato.`)}
   sync()};
-$('sel').onchange=e=>{S.view=e.target.value;fillSel();refresh()};
+$('sel').onchange=e=>{S.view=e.target.value;PV=null;fillSel();refresh()};
 $('unit').onchange=e=>{S.unit=e.target.value;fillSel();refresh()};
 $('ang').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)){S.ax.th=v*Math.PI/180;refresh()}};
 $('bT0').onclick=()=>{S.frame0=cur;$('frame0').value=cur;refresh()};
