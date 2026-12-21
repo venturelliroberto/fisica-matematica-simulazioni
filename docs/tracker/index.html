@@ -126,6 +126,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <label class="btn">App fotocamera<input type="file" accept="video/*" capture="environment" id="fRec"></label>
 <button id="bDemo">Demo lancio</button><button id="bDemo2">Demo urto</button>
 </div>
+<div class="cmdbar" style="margin:0 0 8px"><input id="urlIn" type="url" inputmode="url" placeholder="Link diretto a un video .mp4 o .webm" aria-label="Link al video"><button id="bUrl">Apri link</button> <button type="button" class="q" data-help="Serve un link diretto al file video, per esempio un .mp4 caricato nel tuo repository GitHub (cartella docs/video). I link di YouTube, Google Drive o OneDrive non funzionano perché portano a una pagina, non al file. Puoi anche dare agli studenti un link pronto: tracker/?video=video/caduta.mp4" aria-label="Spiegazione">?</button></div>
 <div class="grid">
 <label><span>fps reali di ripresa <button type="button" class="q" data-help="Fotogrammi al secondo con cui il moto è stato davvero ripreso: da questi si calcola il tempo. Per uno slow‑motion sono quelli di ripresa (es. 240)." aria-label="Spiegazione">?</button></span><input id="fpsReal" type="number" step="any" min="0.1" inputmode="decimal"></label>
 <label><span>fps del file <button type="button" class="q" data-help="Fotogrammi al secondo con cui il file viene riprodotto: servono solo per scorrere i fotogrammi. Di solito coincidono con quelli reali." aria-label="Spiegazione">?</button></span><input id="fpsFile" type="number" step="any" min="0.1" inputmode="decimal"></label>
@@ -255,20 +256,25 @@ async function loadDemo(run,kind){
   else if(run){await autoTrack(DEMO.o.slice());await goto(10);msg('Demo simulata: lancio di una pallina, 30 fps, metro in basso. Apri un tuo video per iniziare.')}
 }
 
-async function openFile(f){
+async function openFile(f,remote){
   if(!f)return;stopAll();closeCam();
-  const prev=S;const url=URL.createObjectURL(f);
+  const prev=S;const url=remote?new URL(f,location.href).href:URL.createObjectURL(f);
   if(V.src&&V.src.startsWith('blob:'))URL.revokeObjectURL(V.src);
+  if(remote)V.crossOrigin='anonymous';else V.removeAttribute('crossorigin');
   msg('Carico il video…');
-  try{await new Promise((res,rej)=>{V.onloadeddata=res;V.onerror=rej;V.src=url;V.load()})}catch(e){msg('Questo formato video non è leggibile dal browser.');return}
+  try{await new Promise((res,rej)=>{V.onloadeddata=res;V.onerror=rej;V.src=url;V.load()})}catch(e){msg(remote?'Non riesco ad aprire questo link: deve portare direttamente a un file video (.mp4, .webm) su un server che ne permette l\'uso da altri siti. YouTube e Drive non funzionano.':'Questo formato video non è leggibile dal browser.');return}
   try{await V.play();V.pause()}catch(e){}
   const w=V.videoWidth,h=V.videoHeight;
   if(prev&&prev.kind==='video'&&prev.w===w&&prev.h===h){S=prev}
   else{S=Object.assign(def(),{kind:'video',w,h,tracks:[trk('A',0)],ti:0,view:'0',cal:{a:[w*.15,h*.85],b:[w*.45,h*.85]},ax:{o:[w*.15,h*.75],th:0},r:Math.round(Math.max(8,Math.max(w,h)/70)),yv:'y',fit:'0'})}
-  src=videoSrc();S.n=src.n;view={z:1,px:0,py:0};sync();resize();await goto(0);setPhase(2);
+  src=videoSrc();S.n=src.n;view={z:1,px:0,py:0};sync();resize();await goto(0);
+  try{fx.getImageData(0,0,1,1)}catch(e){msg('Il server del video non permette di analizzarne i fotogrammi: scarica il video e aprilo con «Apri video».');return}
+  setPhase(2);
   detectFps();
 }
 $('fOpen').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
+$('bUrl').onclick=()=>{const u=$('urlIn').value.trim();if(!/^https?:\/\/|^[\w./-]+\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(u)){msg('Scrivi un link che inizi con https:// e porti a un file video.');return}openFile(u,true)};
+$('urlIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('bUrl').click()}});
 $('fRec').onchange=e=>{openFile(e.target.files[0]);e.target.value=''};
 $('bDemo').onclick=()=>loadDemo(true);$('bDemo2').onclick=()=>loadDemo(true,'urto');
 
@@ -663,7 +669,7 @@ $('bFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';openC
 $('bCloseCam').onclick=()=>{closeCam();loadDemo(false)};
 
 /* ---------- avvio ---------- */
-loadDemo(true);
+{const q=new URLSearchParams(location.search).get('video');if(q){loadDemo(false).then(()=>{$('urlIn').value=q;openFile(q,true)})}else loadDemo(true)}
 }
 </script>
 </body>

@@ -1,0 +1,11 @@
+Cartella per i video da analizzare con il Tracker tascabile.
+
+1. Carica qui un video .mp4 o .webm (su GitHub: Add file > Upload files).
+2. Il video si apre direttamente con un link come:
+   https://venturelliroberto.github.io/fisica-matematica-simulazioni/tracker/?video=../video/NOME.mp4
+   oppure scrivendo nel campo "Link diretto" del Tracker:
+   https://venturelliroberto.github.io/fisica-matematica-simulazioni/video/NOME.mp4
+
+Attenzione: il repository è pubblico, quindi anche i video lo sono.
+Non caricare video in cui compaiono studenti riconoscibili.
+GitHub rifiuta file più grandi di 100 MB; per il tracciamento bastano pochi secondi.
