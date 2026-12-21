@@ -173,7 +173,8 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <canvas id="pc" aria-label="Grafico dei dati"></canvas>
 <div id="fitOut" class="num"></div>
 <div class="tbl scroll"><table class="num" id="tab"></table></div>
-<div class="btns"><button id="bCopy">Copia tabella</button><button id="bCsv">Scarica CSV</button></div>
+<div class="btns"><button id="bCopy">Copia tabella</button><button id="bCsv">Scarica CSV</button><button id="bDrive" hidden>Condividi / Drive</button></div>
+<p class="note" id="driveOut"></p>
 <textarea id="copyBox" hidden readonly style="width:100%;height:110px;font:12px 'Geist Mono',monospace"></textarea>
 <p class="note">Come sono calcolate v e a <button type="button" class="q" data-help="v: differenza centrata (xᵢ₊₁ − xᵢ₋₁)/(tᵢ₊₁ − tᵢ₋₁). a: formula a tre punti su xᵢ₋₂, xᵢ, xᵢ₊₂; con passo uniforme vale (xᵢ₊₂ − 2xᵢ + xᵢ₋₂)/(4Δt²). Per questo mancano v nei primi e ultimi punti e a nei primi e ultimi due. Tocca una riga della tabella per vedere il suo fotogramma." aria-label="Spiegazione">?</button></p>
 </section>
@@ -447,6 +448,10 @@ function textTable(sep){const C=cols();return[['frame',...C.map(([k,u])=>`${k} (
 $('bCopy').onclick=()=>{const t=textTable('\t');navigator.clipboard.writeText(t).then(()=>msg('Tabella copiata: incollala in un foglio di calcolo.'),()=>{const b=$('copyBox');b.hidden=false;b.value=t;b.select();msg('Copia non permessa: seleziona il testo qui sotto.')})};
 $('bCsv').onclick=()=>{const b=new Blob(['\ufeff'+textTable(';')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tracker-dati.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('CSV scaricato.')};
 
+function csvName(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`tracker-dati ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.csv`}
+{const test=new File(['x'],'t.csv',{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[test]}))$('bDrive').hidden=false}
+$('bDrive').onclick=()=>{const f=new File(['\ufeff'+textTable(';')],csvName(),{type:'text/csv'});
+  navigator.share({files:[f],title:'Dati Tracker'}).then(()=>{$('driveOut').textContent='Inviato. Se hai scelto Drive, il file è nella cartella che hai indicato.'},e=>{if(e&&e.name!=='AbortError')$('driveOut').textContent='Condivisione non riuscita: usa Scarica CSV.'})};
 /* ---------- grafico ---------- */
 function polyfit(P,d){const n=d+1,A=[],b=[];for(let i=0;i<n;i++){A.push(new Array(n).fill(0));b.push(0)}
   for(const[x,y]of P)for(let i=0;i<n;i++){b[i]+=y*x**i;for(let j=0;j<n;j++)A[i][j]+=x**(i+j)}
