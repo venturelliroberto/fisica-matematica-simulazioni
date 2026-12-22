@@ -115,6 +115,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <input type="range" id="slider" min="0" max="0" value="0" aria-label="Frame">
 <button id="bNext" aria-label="Frame successivo">▶</button>
 <button id="bStop" class="pri" hidden>Stop</button>
+<button id="bGo" class="pri" hidden>Avvia</button>
 <button id="bMic" hidden>Parla</button>
 </div>
 <p class="hint" id="hint"></p>
@@ -158,7 +159,7 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <section class="ph" id="ph-3" hidden>
 <h2><em>Fase 3 di 4</em> · Segui il corpo <button type="button" class="q" data-toggle="steps3" aria-label="Come si fa">?</button></h2>
 <p class="help" hidden></p>
-<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: tocca il centro del corpo e la traccia procede da sola. <b>A mano</b>: tocca il corpo in ogni fotogramma. <b>Body tracking</b>: per una persona, scegli il punto del corpo da seguire.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, tocca di nuovo il corpo da quel fotogramma. Per eliminare un punto sbagliato tienilo premuto sul video.</li></ol>
+<ol class="steps" id="steps3" hidden><li>Con ◀ ▶ vai al fotogramma in cui il corpo parte.</li><li><b>Automatico</b>: trascina un dito per disegnare un riquadro attorno al corpo, aggiustalo dagli angoli e premi <b>Avvia</b>. <b>A mano</b>: tocca il corpo in ogni fotogramma. <b>Body tracking</b>: per una persona, scegli il punto del corpo da seguire.</li><li>Per un urto: premi <b>+ corpo</b>, torna al fotogramma iniziale e traccia anche il secondo corpo; dai a ciascuno la sua massa.</li><li>Se il corpo si perde, rimetti il riquadro sul corpo e premi di nuovo Avvia. Per eliminare un punto sbagliato tienilo premuto sul video.</li></ol>
 <div class="trk" id="trk"></div>
 <div class="grid" style="margin-bottom:8px"><label><span><b id="massLab">Massa del corpo A (kg)</b> <button type="button" class="q" data-help="Massa del corpo selezionato: serve per forza, quantità di moto ed energia e per calcolare il centro di massa." aria-label="Spiegazione">?</button></span><input id="mass" type="number" step="any" min="0" inputmode="decimal"></label></div>
 <div class="seg"><button data-m="auto">Automatico</button><button data-m="punto">A mano</button><button data-m="pose" style="gap:6px"><img src="body.svg" alt="" width="22" height="22" style="border-radius:5px;flex:none">Body tracking</button><button data-m="vista">Zoom</button></div>
@@ -169,7 +170,6 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 </div>
 <div class="grid" style="margin-top:8px">
 <label><span>Passo (frame) <button type="button" class="q" data-help="Ogni quanti fotogrammi registrare un punto. Con 1 si usano tutti; 2 o 3 riducono il rumore su velocità e accelerazioni." aria-label="Spiegazione">?</button></span><input id="step" type="number" step="1" min="1" inputmode="numeric"></label>
-<label><span>Raggio bersaglio (px) <button type="button" class="q" data-help="Mezzo lato del quadratino che la traccia automatica cerca nei fotogrammi: mettilo circa uguale al raggio del corpo in pixel." aria-label="Spiegazione">?</button></span><input id="r" type="number" step="1" min="3" inputmode="numeric"></label>
 <label><span>Soglia somiglianza <button type="button" class="q" data-help="Quanto il corpo deve somigliare all'immagine iniziale (da 0 a 1) perché la traccia continui. Più bassa: si perde meno, ma può agganciarsi ad altro." aria-label="Spiegazione">?</button></span><input id="thr" type="number" step="0.05" min="0.2" max="0.98" inputmode="decimal"></label>
 </div>
 <div class="btns"><button id="bDel">Cancella punto</button><button id="bClr">Cancella traccia</button></div>
@@ -218,7 +218,7 @@ const wc=document.createElement('canvas'),wx=wc.getContext('2d',{willReadFrequen
 const V=document.createElement('video');V.muted=true;V.playsInline=true;V.preload='auto';V.setAttribute('playsinline','');V.setAttribute('muted','');
 const SI={m:1,cm:.01,mm:.001};
 const DEMO={w:960,h:540,n:26,ppm:350,o:[120,470],v:[1.2,3.5],g:9.81};
-let S,src=null,cur=0,mode='vista',view={z:1,px:0,py:0},busy=false,halt=false,tab='',downloads=null,dic=null,listening=false;
+let S,src=null,cur=0,mode='vista',view={z:1,px:0,py:0},busy=false,halt=false,tab='',downloads=null,dic=null,listening=false,roi=null,roi0=null;
 
 const COL=['#ff4f00','#00a6ff','#16c060','#e0b000','#b35cff','#ff3d8b'],NAMES='ABCDEF';
 const trk=(n,m)=>({n,m,pts:{}});
@@ -365,7 +365,13 @@ function draw(){
     const q=t.pts[cur];if(q){const p=toS(q,g);ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(p[0],p[1],7,0,7);
       if(on){ctx.moveTo(p[0]-14,p[1]);ctx.lineTo(p[0]+14,p[1]);ctx.moveTo(p[0],p[1]-14);ctx.lineTo(p[0],p[1]+14)}ctx.stroke();
       if(S.tracks.length>1)ctx.fillText(t.n,p[0]+10,p[1]-10);
-      if(on&&mode==='auto'){const r=S.r*g.s;ctx.lineWidth=1;ctx.strokeRect(p[0]-r,p[1]-r,2*r,2*r)}}});
+      if(on&&mode==='auto'&&!roi){const[a,b]=S.half||[S.r,S.r];ctx.lineWidth=1;ctx.strokeRect(p[0]-a*g.s,p[1]-b*g.s,2*a*g.s,2*b*g.s)}}});
+  const RO=mode==='auto'&&!busy&&roi;$('bGo').hidden=!RO;
+  if(RO){const a=toS([Math.min(roi[0],roi[2]),Math.min(roi[1],roi[3])],g),b=toS([Math.max(roi[0],roi[2]),Math.max(roi[1],roi[3])],g),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+    ctx.fillStyle='#0007';ctx.beginPath();ctx.rect(0,0,g.W,g.H);ctx.rect(a[0],a[1],b[0]-a[0],b[1]-a[1]);ctx.fill('evenodd');
+    ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);
+    ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mx-5,my);ctx.lineTo(mx+5,my);ctx.moveTo(mx,my-5);ctx.lineTo(mx,my+5);ctx.stroke();
+    ctx.fillStyle='#ff4f00';for(const x of[a[0],b[0]])for(const y of[a[1],b[1]]){ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();ctx.stroke()}}
   const SK=mode==='pose'&&S.pose&&S.pose[cur];if(SK){ctx.strokeStyle='#38d6ff';ctx.fillStyle='#38d6ff';ctx.lineWidth=2;
     for(const[a,b]of BONES){const p=SK[a],q=SK[b];if(p[2]<.5||q[2]<.5)continue;const P1=toS(p,g),P2=toS(q,g);ctx.beginPath();ctx.moveTo(P1[0],P1[1]);ctx.lineTo(P2[0],P2[1]);ctx.stroke()}
     for(const i of[0,11,12,13,14,15,16,23,24,25,26,27,28]){const p=SK[i];if(p[2]<.5)continue;const q=toS(p,g);ctx.beginPath();ctx.arc(q[0],q[1],3,0,7);ctx.fill()}}
@@ -382,8 +388,8 @@ function longPress(m){if(busy||!src)return;const g=geom();let best=null,bd=24;
   msg(`Punto eliminato: corpo ${S.tracks[i].n}, frame ${f}.`);renderTrk();refresh()}
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 cv.addEventListener('pointerdown',e=>{if(!src)return;cv.setPointerCapture(e.pointerId);const m=pos(e);PT.set(e.pointerId,m);
-  if(PT.size===2){clearTimeout(lp);const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,z:view.z,img:toI(mid)};down=null;act=null;return}
-  if(PT.size>2)return;down=m;lastM=m;moved=false;act=pick(m);clearTimeout(lp);lp=setTimeout(()=>{if(down&&!moved&&PT.size===1)longPress(m)},600)});
+  if(PT.size===2){clearTimeout(lp);const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,z:view.z,img:toI(mid)};if(/^[ncm]$/.test(act||''))roi=roi0;down=null;act=null;draw();return}
+  if(PT.size>2)return;down=m;lastM=m;moved=false;roi0=roi&&roi.slice();act=pick(m);clearTimeout(lp);lp=setTimeout(()=>{if(down&&!moved&&PT.size===1&&act!=='c'&&act!=='m')longPress(m)},600)});
 cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const m=pos(e);PT.set(e.pointerId,m);
   if(pinch&&PT.size>=2){const[p,q]=[...PT.values()],mid=[(p[0]+q[0])/2,(p[1]+q[1])/2];
     view.z=Math.max(1,Math.min(12,pinch.z*Math.hypot(p[0]-q[0],p[1]-q[1])/pinch.d));const g=geom();
@@ -391,12 +397,14 @@ cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const m=pos
   if(!down)return;if(Math.hypot(m[0]-down[0],m[1]-down[1])>6){moved=true;clearTimeout(lp)}if(!moved)return;
   if(act){const I=toI(m);
     if(act==='a')S.cal.a=I;else if(act==='b')S.cal.b=I;else if(act==='o')S.ax.o=I;else if(act==='p')P()[cur]=I;
+    else if(act==='n'||act==='c'){const D=toI(down),q=clampI(act==='n'?I:[roi0[2]+I[0]-D[0],roi0[3]+I[1]-D[1]]);if(act==='n')roi=[...clampI(D),...q];else roi=[roi0[0],roi0[1],...q]}
+    else if(act==='m'){const D=toI(down),c=(v,a,b,M)=>Math.max(-Math.min(a,b),Math.min(M-Math.max(a,b),v)),dx=c(I[0]-D[0],roi0[0],roi0[2],src.w),dy=c(I[1]-D[1],roi0[1],roi0[3],src.h);roi=[roi0[0]+dx,roi0[1]+dy,roi0[2]+dx,roi0[3]+dy]}
     else if(act==='h'){const O=toS(S.ax.o);S.ax.th=Math.atan2(-(m[1]-O[1]),m[0]-O[0]);$('ang').value=fmt(S.ax.th*180/Math.PI)}
     draw();readout()}
   else{view.px+=m[0]-lastM[0];view.py+=m[1]-lastM[1];draw()}
   lastM=m});
 const up=e=>{clearTimeout(lp);if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);if(PT.size<2)pinch=null;
-  if(PT.size===0){if(down&&!moved&&!act)tap(toI(down));else if(act&&moved)refresh();down=null;act=null}};
+  if(PT.size===0){if(down&&!moved&&(!act||act==='n'))tap(toI(down));else if(act&&moved){if(act==='n'||act==='c')fixRoi();refresh()}down=null;act=null}};
 cv.addEventListener('pointerup',up);cv.addEventListener('contextmenu',e=>e.preventDefault());cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{if(!src)return;e.preventDefault();const m=pos(e),img=toI(m);
   view.z=Math.max(1,Math.min(12,view.z*(e.deltaY<0?1.15:1/1.15)));const g=geom();view.px=m[0]-g.c0[0]-img[0]*g.s;view.py=m[1]-g.c0[1]-img[1]*g.s;draw()},{passive:false});
@@ -405,14 +413,24 @@ function pick(m){const g=geom(),near=p=>{const s=toS(p,g);return Math.hypot(s[0]
   if(mode==='calib'){if(near(S.cal.a))return'a';if(near(S.cal.b))return'b'}
   if(mode==='assi'){const O=toS(S.ax.o,g),h=[O[0]+70*Math.cos(S.ax.th),O[1]-70*Math.sin(S.ax.th)];if(Math.hypot(h[0]-m[0],h[1]-m[1])<30)return'h';if(near(S.ax.o))return'o'}
   if(mode==='punto'&&P()[cur]&&near(P()[cur]))return'p';
+  if(mode==='auto'&&!busy&&S.kind!=='live'){if(roi){const a=toS([roi[0],roi[1]],g),b=toS([roi[2],roi[3]],g);
+      const fx=Math.abs(m[0]-(a[0]+b[0])/2)/(Math.abs(b[0]-a[0])/2||1),fy=Math.abs(m[1]-(a[1]+b[1])/2)/(Math.abs(b[1]-a[1])/2||1);
+      if(fx<.5&&fy<.5)return'm';
+      const i=Math.abs(m[0]-a[0])<Math.abs(m[0]-b[0])?0:2,j=Math.abs(m[1]-a[1])<Math.abs(m[1]-b[1])?1:3;
+      if(Math.hypot(m[0]-(i?b:a)[0],m[1]-(j===3?b:a)[1])<26){roi=[roi[2-i],roi[4-j],roi[i],roi[j]];roi0=roi.slice();return'c'}
+      if(fx<=1&&fy<=1)return'm'}
+    if(inside(toI(m,g)))return'n'}
   return null}
 function inside(I){return I[0]>=0&&I[1]>=0&&I[0]<src.w&&I[1]<src.h}
+function clampI(I){return[Math.max(0,Math.min(src.w,I[0])),Math.max(0,Math.min(src.h,I[1]))]}
+function roiAt(I,a,b){a=Math.min(a,src.w/2);b=Math.min(b,src.h/2);const x=Math.max(a,Math.min(src.w-a,I[0])),y=Math.max(b,Math.min(src.h-b,I[1]));return[x-a,y-b,x+a,y+b]}
+function fixRoi(){const m=4/WS();if(roi)roi=roiAt([(roi[0]+roi[2])/2,(roi[1]+roi[3])/2],Math.max(m,Math.abs(roi[2]-roi[0])/2),Math.max(m,Math.abs(roi[3]-roi[1])/2))}
 function tap(I){
   if(busy){halt=true;return}
   if(src.kind==='live'&&(mode==='punto'||mode==='auto')){msg('Prima registra: in anteprima puoi già sistemare scala e assi.');return}
   if(mode==='vista'){view={z:1,px:0,py:0};draw();return}
   if(mode==='punto'){if(!inside(I))return;P()[cur]=I;refresh();goto(cur+S.step);return}
-  if(mode==='auto'){if(!inside(I))return;autoTrack(I);return}
+  if(mode==='auto'){if(!inside(I))return;roi=roiAt(I,S.r,S.r);fixRoi();draw();return}
   if(mode==='pose'){poseTrack();return}
   if(mode==='calib'){const da=Math.hypot(I[0]-S.cal.a[0],I[1]-S.cal.a[1]),db=Math.hypot(I[0]-S.cal.b[0],I[1]-S.cal.b[1]);S.cal[da<db?'a':'b']=I;refresh();return}
   if(mode==='assi'){S.ax.o=I;refresh()}
@@ -420,7 +438,7 @@ function tap(I){
 
 const HINT={vista:'Trascina per spostare, pizzica o usa la rotellina per ingrandire, tocca per tornare alla vista intera.',
   punto:'Tocca il corpo: il punto viene registrato e si passa al fotogramma successivo. Trascina un punto per correggerlo, tienilo premuto per eliminarlo.',
-  auto:'Vai al fotogramma di partenza e tocca il centro del corpo: la traccia prosegue da sola. Tocca il video o Stop per fermarla. Tieni premuto su un punto per eliminarlo.',
+  auto:'Vai al fotogramma di partenza e trascina un dito per disegnare un riquadro stretto attorno al corpo, con meno sfondo possibile. Sistemalo dagli angoli o spostalo dal centro, poi premi Avvia. Due dita per lo zoom. Tocca il video o Stop per fermare la traccia. Tieni premuto su un punto per eliminarlo.',
   calib:'Trascina gli estremi del segmento blu su un oggetto di lunghezza nota e scrivi qui sotto la sua lunghezza.',
   assi:"Trascina o tocca per spostare l'origine; ruota gli assi trascinando il cerchietto sull'asse x.",
   pose:'Vai al fotogramma di partenza, scegli il punto del corpo e premi «Traccia il corpo» (o tocca il video). Lo scheletro riconosciuto si vede in azzurro. Tocca il video o Stop per fermare.'};
@@ -432,38 +450,43 @@ const WS=()=>Math.min(1,640/Math.max(src.w,src.h));
 function gray(){const k=WS(),w=Math.round(src.w*k),h=Math.round(src.h*k);if(wc.width!==w||wc.height!==h){wc.width=w;wc.height=h}
   wx.drawImage(fc,0,0,w,h);const d=wx.getImageData(0,0,w,h).data,g=new Float32Array(w*h);
   for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];return{g,w,h}}
-function patch(G,cx,cy,r){const n=2*r+1,p=new Float32Array(n*n);let k=0,m=0;
-  for(let y=-r;y<=r;y++){const yy=Math.min(G.h-1,Math.max(0,cy+y))*G.w;for(let x=-r;x<=r;x++){const v=G.g[yy+Math.min(G.w-1,Math.max(0,cx+x))];p[k++]=v;m+=v}}
-  m/=p.length;let q=0;for(k=0;k<p.length;k++){p[k]-=m;q+=p[k]*p[k]}return{p,q:Math.sqrt(q)||1,r}}
-function ncc(G,T,cx,cy){const r=T.r;if(cx<r||cy<r||cx>=G.w-r||cy>=G.h-r)return-1;let sx=0,sxx=0,sxt=0,k=0;
-  for(let y=-r;y<=r;y++){const row=(cy+y)*G.w+cx;for(let x=-r;x<=r;x++){const v=G.g[row+x];sx+=v;sxx+=v*v;sxt+=v*T.p[k++]}}
-  const va=sxx-sx*sx/k;return va>1e-6?sxt/(Math.sqrt(va)*T.q):0}
+function patch(G,cx,cy,rx,ry){const p=new Float32Array((2*rx+1)*(2*ry+1));let k=0,m=0;
+  for(let y=-ry;y<=ry;y++){const yy=Math.min(G.h-1,Math.max(0,cy+y))*G.w;for(let x=-rx;x<=rx;x++){const v=G.g[yy+Math.min(G.w-1,Math.max(0,cx+x))];p[k++]=v;m+=v}}
+  m/=p.length;let q=0;for(k=0;k<p.length;k++){p[k]-=m;q+=p[k]*p[k]}return{p,sd:Math.sqrt(q/p.length),rx,ry}}
+function ncc(G,T,cx,cy,q=1){const a=T.rx,b=T.ry,w=2*a+1;if(cx<a||cy<b||cx>=G.w-a||cy>=G.h-b)return-1;let sx=0,sxx=0,sxt=0,st=0,stt=0,k=0;
+  for(let y=-b;y<=b;y+=q){const row=(cy+y)*G.w+cx,tr=(y+b)*w+a;for(let x=-a;x<=a;x+=q){const v=G.g[row+x],t=T.p[tr+x];sx+=v;sxx+=v*v;sxt+=v*t;st+=t;stt+=t*t;k++}}
+  const va=sxx-sx*sx/k,vt=stt-st*st/k;return va>1e-3&&vt>1e-3?(sxt-sx*st/k)/Math.sqrt(va*vt):0}
 function match(G,T,px,py,R){let best=-2,bx=px,by=py;
-  for(let y=py-R;y<=py+R;y++)for(let x=px-R;x<=px+R;x++){const s=ncc(G,T,x,y);if(s>best){best=s;bx=x;by=y}}
+  const q=Math.max(1,Math.min(4,Math.floor(Math.min(T.rx,T.ry)/6))),C=[];
+  for(let y=py-R;y<=py+R;y+=q)for(let x=px-R;x<=px+R;x+=q){const s=ncc(G,T,x,y,q);if(q>1)C.push([s,x,y]);else if(s>best){best=s;bx=x;by=y}}
+  if(q>1)for(const[,X,Y]of C.sort((a,b)=>b[0]-a[0]).slice(0,4))for(let y=Y-q;y<=Y+q;y++)for(let x=X-q;x<=X+q;x++){const s=ncc(G,T,x,y);if(s>best){best=s;bx=x;by=y}}
   const sub=(a,b)=>{const den=a-2*best+b;return den<0?Math.max(-.5,Math.min(.5,(a-b)/(2*den))):0};
   return{x:bx+sub(ncc(G,T,bx-1,by),ncc(G,T,bx+1,by)),y:by+sub(ncc(G,T,bx,by-1),ncc(G,T,bx,by+1)),s:best}}
 
-async function autoTrack(I){
-  busy=true;halt=false;$('bStop').hidden=false;
-  const k=WS(),rw=Math.max(3,Math.round(S.r*k)),R=Math.max(16,Math.round(rw*2.5));
-  let G=gray(),T=patch(G,Math.round(I[0]*k),Math.round(I[1]*k),rw);
-  P()[cur]=I;draw();let last=[I[0]*k,I[1]*k],prev=null,lost=null,cnt=0;
+$('bGo').onclick=()=>{if(!roi||busy)return;const r=roi;autoTrack([(r[0]+r[2])/2,(r[1]+r[3])/2],Math.abs(r[2]-r[0])/2,Math.abs(r[3]-r[1])/2)};
+async function autoTrack(I,ha=S.r,hb=S.r){
+  const k=WS(),rx=Math.max(3,Math.round(ha*k)),ry=Math.max(3,Math.round(hb*k)),R=Math.max(16,Math.min(90,Math.round(Math.max(rx,ry)*2.5)));
+  const c0=[Math.round(I[0]*k),Math.round(I[1]*k)],off=[I[0]*k-c0[0],I[1]*k-c0[1]];
+  let G=gray(),T=patch(G,c0[0],c0[1],rx,ry);
+  if(T.sd<1.5){msg('La zona scelta è quasi uniforme: allarga il riquadro fino a comprendere il bordo del corpo.');return}
+  busy=true;halt=false;roi=null;S.half=[ha,hb];$('bStop').hidden=false;
+  P()[cur]=I;draw();let last=c0,prev=null,lost=null,cnt=0;
   for(let n=cur+S.step;n<src.n&&!halt;n+=S.step){
     await goto(n);G=gray();
     const pr=prev?[2*last[0]-prev[0],2*last[1]-prev[1]]:last;
     const m=match(G,T,Math.round(pr[0]),Math.round(pr[1]),R);
-    if(m.s<S.thr){lost={n,s:m.s};break}
-    P()[n]=[m.x/k,m.y/k];prev=last;last=[m.x,m.y];cnt++;
-    if(m.s>.8){const P=patch(G,Math.round(m.x),Math.round(m.y),rw);for(let i=0;i<T.p.length;i++)T.p[i]=.85*T.p[i]+.15*P.p[i];
-      let q=0;for(const v of T.p)q+=v*v;T.q=Math.sqrt(q)||1}
+    if(m.s<S.thr){lost={n,s:m.s};roi=roiAt([(pr[0]+off[0])/k,(pr[1]+off[1])/k],ha,hb);break}
+    P()[n]=[(m.x+off[0])/k,(m.y+off[1])/k];prev=last;last=[m.x,m.y];cnt++;
+    if(m.s>.8){const P=patch(G,Math.round(m.x),Math.round(m.y),rx,ry);for(let i=0;i<T.p.length;i++)T.p[i]=.85*T.p[i]+.15*P.p[i]}
     draw();readout();
   }
   busy=false;$('bStop').hidden=true;refresh();
-  if(lost)msg(`Bersaglio perso al frame ${lost.n} (somiglianza ${fmt(lost.s)}). Correggi a mano o tocca di nuovo il corpo per riprendere.`);
+  if(lost)msg(`Bersaglio perso al frame ${lost.n} (somiglianza ${fmt(lost.s)}). Rimetti il riquadro sul corpo e premi Avvia, oppure continua a mano.`);
+  else if(cnt>4&&frames().every(f=>Math.hypot(P()[f][0]-I[0],P()[f][1]-I[1])*k<3))msg('Il riquadro è rimasto fermo: forse segue lo sfondo. Se il corpo si muove, cancella la traccia e stringi il riquadro attorno al corpo.');
   else if(halt)msg(`Fermato: ${cnt} frame tracciati.`);
   else msg(`Traccia completata: ${cnt+1} punti. Passa ad Analisi.`);
 }
-function stopAll(){halt=true}
+function stopAll(){halt=true;roi=null}
 
 /* ---------- body tracking (MediaPipe Pose, sul dispositivo) ---------- */
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
@@ -616,7 +639,7 @@ function fillSel(){const opts=S.tracks.map((t,i)=>[String(i),'Corpo '+t.n+(t.j?`
 new ResizeObserver(()=>{if(tab==='an')plot()}).observe($('pc'));
 
 /* ---------- impostazioni ---------- */
-const NUM=['fpsReal','fpsFile','frame0','step','L','r','thr'];
+const NUM=['fpsReal','fpsFile','frame0','step','L','thr'];
 function sync(){for(const k of NUM)$(k).value=S[k];$('mass').value=T().m;renderTrk();$('unit').value=S.unit;$('ang').value=fmt(S.ax.th*180/Math.PI).replace(',','.');
   $('slider').max=src?src.n-1:0;fillSel();readout();refresh()}
 for(const k of NUM)$(k).addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(!isFinite(v))return;
