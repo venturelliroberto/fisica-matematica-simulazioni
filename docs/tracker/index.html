@@ -194,6 +194,16 @@ code{font-family:"Geist Mono",monospace;font-size:13px;overflow-wrap:anywhere}
 <div class="btns"><button id="bCopy">Copia tabella</button><button id="bCsv">Scarica CSV</button><button id="bDrive" hidden>Condividi / Drive</button></div>
 <p class="note" id="driveOut"></p>
 <textarea id="copyBox" hidden readonly style="width:100%;height:110px;font:12px 'Geist Mono',monospace"></textarea>
+<details id="grandezze"><summary>Grandezze fisiche calcolabili</summary>
+<ul class="note">
+<li><b>Dal video, con scala e fps:</b> tempo t; posizione x, y; velocità vx, vy e modulo v; accelerazione ax, ay.</li>
+<li><b>Se inserisci la massa:</b> forza risultante Fx = m·ax, Fy = m·ay (N); quantità di moto, in modulo, p = m·v (kg·m/s); energia cinetica di traslazione K = ½·m·v² (J).</li>
+<li><b>Con due o più corpi con massa:</b> posizione, velocità e accelerazione del centro di massa.</li>
+<li><b>Sistema (totali):</b> quantità di moto px, py e modulo p; energia cinetica K, somma di quelle dei corpi.</li>
+<li><b>Dal fit di x(t) o y(t):</b> velocità, se lineare; accelerazione = 2A, se parabolico. Dal fit lineare di vx(t) o vy(t): accelerazione.</li>
+<li><b>Da ricavare a mano, non calcolate dall'app:</b> g da y(t) in caduta libera (g = −2A, con asse y verticale verso l'alto); energia potenziale m·g·h; energia meccanica.</li>
+</ul>
+</details>
 <p class="note">Come sono calcolate v e a <button type="button" class="q" data-help="v: differenza centrata (xᵢ₊₁ − xᵢ₋₁)/(tᵢ₊₁ − tᵢ₋₁). a: formula a tre punti su xᵢ₋₂, xᵢ, xᵢ₊₂; con passo uniforme vale (xᵢ₊₂ − 2xᵢ + xᵢ₋₂)/(4Δt²). Per questo mancano v nei primi e ultimi punti e a nei primi e ultimi due. Tocca una riga della tabella per vedere il suo fotogramma." aria-label="Spiegazione">?</button></p>
 </section>
 
